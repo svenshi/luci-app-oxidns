@@ -69,6 +69,9 @@ if command -v msgfmt >/dev/null 2>&1; then
 	msgfmt --check po/zh_Hans/oxidns.po -o /dev/null
 fi
 sh -n root/usr/libexec/rpcd/luci.oxidns
+for lib in root/usr/share/oxidns/rpcd/lib/*.sh; do
+	sh -n "$lib"
+done
 sh -n root/etc/init.d/oxidns
 sh -n scripts/build-luci-package.sh
 sh -n scripts/integration-check.sh

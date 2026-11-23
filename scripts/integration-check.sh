@@ -62,6 +62,19 @@ assert_unsafe_upload_rejected() {
 		json_ok "v.ok === false && v.code === 'uploaded_archive_unsafe'"
 }
 
+# redact.sh: the two formerly duplicated redaction awk blocks now share one
+# implementation. Verify tokens are removed from a redacted stream.
+REDACTED="$(
+	. "$PWD/root/usr/share/oxidns/rpcd/lib/redact.sh"
+	GITHUB_TOKEN='github-secret-token'
+	DOWNLOAD_PROXY='http://user:pass@example.invalid:8080'
+	printf '%s\n' "token=$GITHUB_TOKEN proxy=$DOWNLOAD_PROXY" | redact_stream
+)"
+printf '%s\n' "$REDACTED" | grep -q '\[redacted\]'
+case "$REDACTED" in
+	*github-secret-token*|*example.invalid*) exit 1 ;;
+esac
+
 INIT_STUB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-init-stub.XXXXXX")"
 printf '#!/bin/sh\nsleep 30\n' > "$INIT_STUB_DIR/oxidns"
 : > "$INIT_STUB_DIR/config.yaml"
