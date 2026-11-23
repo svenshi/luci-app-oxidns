@@ -59,6 +59,49 @@ if (failures.length) {
 	process.exit(1);
 }
 NODE
+node <<'NODE'
+const fs = require('fs');
+const path = require('path');
+
+// Every uppercase variable referenced in a lib must be declared in that lib
+// (local or module-private constant), defined in the entry file, or be one of
+// the documented cross-module state variables. This catches accidental
+// coupling introduced while moving functions out of the monolith.
+const topLevelAssign = /^([A-Z][A-Z0-9_]*)=/gm;
+const mainSource = fs.readFileSync('root/usr/libexec/rpcd/luci.oxidns', 'utf8');
+const allowedGlobals = new Set();
+for (const match of mainSource.matchAll(topLevelAssign))
+	allowedGlobals.add(match[1]);
+for (const name of [
+	'CONFIG_PATH', 'WORKING_DIR', 'SERVICE_NAME', 'CORE_REPOSITORY', 'CORE_BUNDLE',
+	'LOG_SYSLOG', 'DOWNLOAD_PROXY', 'GITHUB_TOKEN',
+	'DOWNLOAD_ERROR', 'DOWNLOAD_RC',
+	'SELECT_TAG', 'SELECT_ASSET_NAME', 'SELECT_URL', 'SELECT_SHA256', 'SELECT_SIZE',
+	'CORE_TMP_DIR', 'UPLOAD_PATH',
+])
+	allowedGlobals.add(name);
+
+const libDir = 'root/usr/share/oxidns/rpcd/lib';
+const failures = [];
+for (const file of fs.readdirSync(libDir).filter((name) => name.endsWith('.sh')).sort()) {
+	const source = fs.readFileSync(path.join(libDir, file), 'utf8');
+	const allowed = new Set(allowedGlobals);
+	for (const match of source.matchAll(topLevelAssign))
+		allowed.add(match[1]);
+	for (const match of source.matchAll(/^[ \t]*local[ \t]+([A-Z][A-Z0-9_ \t]+)/gm)) {
+		for (const name of match[1].trim().split(/[ \t]+/))
+			allowed.add(name);
+	}
+	for (const match of source.matchAll(/\$\{?([A-Z][A-Z0-9_]*)\}?/g)) {
+		if (!allowed.has(match[1]))
+			failures.push(`${file}: undeclared cross-module global ${match[1]}`);
+	}
+}
+if (failures.length) {
+	console.error(failures.join('\n'));
+	process.exit(1);
+}
+NODE
 for script in scripts/po2lmo.mjs scripts/strip-tar-eof.mjs scripts/write-apk-data-tar.mjs scripts/write-ar-archive.mjs; do
 	node --check "$script"
 done

@@ -16,6 +16,7 @@ cleanup_service_test() {
 trap cleanup_service_test EXIT
 trap 'exit 1' HUP INT TERM
 export REPO_DIR SERVICE_TEST_DIR
+export OXIDNS_LIB_DIR="$REPO_DIR/root/usr/share/oxidns/rpcd/lib"
 mkdir "$SERVICE_TEST_DIR/bin"
 
 # Model procd retaining the old instance until several state queries have passed.

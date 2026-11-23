@@ -30,7 +30,8 @@ This repository does not contain the OxiDNS Rust core source code, and it does n
 ## Key Paths
 
 - `htdocs/luci-static/resources/view/oxidns/`: LuCI JavaScript pages.
-- `root/usr/libexec/rpcd/luci.oxidns`: rpcd shell backend.
+- `root/usr/libexec/rpcd/luci.oxidns`: rpcd shell backend entry point (constants, lib loading, ubus dispatch).
+- `root/usr/share/oxidns/rpcd/lib/*.sh`: sourced rpcd backend libraries (one concern per file; `OXIDNS_LIB_DIR` overrides the lib path for tests).
 - `root/usr/share/luci/menu.d/luci-app-oxidns.json`: LuCI menu entries.
 - `root/usr/share/rpcd/acl.d/luci-app-oxidns.json`: rpcd ACL.
 - `root/usr/share/oxidns/`: OxiDNS LuCI contract files such as target mappings.

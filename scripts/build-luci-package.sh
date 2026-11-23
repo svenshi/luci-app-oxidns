@@ -168,6 +168,11 @@ if [ -d root ]; then
 fi
 
 chmod 755 "$DATA_DIR/usr/libexec/rpcd/luci.oxidns"
+# Sourced libraries must not be executable: rpcd scans /usr/libexec/rpcd, and
+# keeping them non-executable also makes the intended usage explicit.
+if [ -d "$DATA_DIR/usr/share/oxidns/rpcd/lib" ]; then
+	chmod 644 "$DATA_DIR"/usr/share/oxidns/rpcd/lib/*.sh
+fi
 if [ -f "$DATA_DIR/etc/init.d/oxidns" ]; then
 	chmod 755 "$DATA_DIR/etc/init.d/oxidns"
 fi

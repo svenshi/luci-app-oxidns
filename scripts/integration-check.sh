@@ -2,6 +2,10 @@
 
 set -eu
 
+# Tests drive the entry script from the checkout; point it at the in-tree libs.
+OXIDNS_LIB_DIR="$PWD/root/usr/share/oxidns/rpcd/lib"
+export OXIDNS_LIB_DIR
+
 json_ok() {
 	node -e "const v=JSON.parse(require('fs').readFileSync(0,'utf8')); if (!($1)) process.exit(1);"
 }
@@ -74,6 +78,137 @@ printf '%s\n' "$REDACTED" | grep -q '\[redacted\]'
 case "$REDACTED" in
 	*github-secret-token*|*example.invalid*) exit 1 ;;
 esac
+
+# Lib-level checks: with the backend split, individual helpers can be sourced
+# and tested without driving the whole ubus entry point.
+LIB_DIR="$PWD/root/usr/share/oxidns/rpcd/lib"
+LIB_TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-lib-test.XXXXXX")"
+
+# The progress log must go through the same redaction as error details.
+PROGRESS_REDACT_OUT="$(
+	TMP_ROOT="$LIB_TEST_DIR" sh -c '
+		. "$1"
+		. "$2"
+		GITHUB_TOKEN=github-secret-token
+		core_progress_log info "token=github-secret-token"
+		cat "$3"
+	' sh "$LIB_DIR/redact.sh" "$LIB_DIR/progress.sh" "$LIB_TEST_DIR/luci-oxidns/core-progress.log"
+)"
+printf '%s\n' "$PROGRESS_REDACT_OUT" | grep -q '\[redacted\]'
+case "$PROGRESS_REDACT_OUT" in
+	*github-secret-token*) exit 1 ;;
+esac
+
+bundle_name() {
+	sh -c '. "$1"; asset_name_for_bundle "$2" "$3"' sh "$LIB_DIR/archive.sh" "$1" "$2"
+}
+test "$(bundle_name full x86_64-unknown-linux-musl)" = 'oxidns-x86_64-unknown-linux-musl.tar.gz'
+test "$(bundle_name standard x86_64-unknown-linux-musl)" = 'oxidns-standard-x86_64-unknown-linux-musl.tar.gz'
+test "$(bundle_name minimal aarch64-unknown-linux-musl)" = 'oxidns-minimal-aarch64-unknown-linux-musl.tar.gz'
+
+# Minimal jsonfilter double for select_release_asset's three asset columns.
+cat > "$LIB_TEST_DIR/jsonfilter" <<'EOF'
+#!/usr/bin/env node
+const fs = require('fs');
+const args = process.argv.slice(2);
+let file, expr;
+for (let i = 0; i < args.length; i++) {
+	if (args[i] === '-i') file = args[++i];
+	else if (args[i] === '-e') expr = args[++i];
+}
+const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+let values;
+if (expr === '@.tag_name') values = [data.tag_name];
+else if (expr.startsWith('@.assets[*].'))
+	values = (data.assets || []).map(a => a[expr.slice('@.assets[*].'.length)]).filter(v => v !== undefined);
+else process.exit(1);
+for (const v of values) console.log(String(v));
+process.exit(values.length ? 0 : 1);
+EOF
+chmod 755 "$LIB_TEST_DIR/jsonfilter"
+DIGEST_A="$(node -e 'process.stdout.write("a".repeat(64))')"
+DIGEST_B="$(node -e 'process.stdout.write("b".repeat(64))')"
+cat > "$LIB_TEST_DIR/release.json" <<EOF
+{"tag_name":"v1.2.3","assets":[
+{"name":"oxidns-x86_64-unknown-linux-musl.tar.gz","browser_download_url":"https://example.invalid/full.tar.gz","digest":"sha256:$DIGEST_A","size":100},
+{"name":"oxidns-minimal-x86_64-unknown-linux-musl.tar.gz","browser_download_url":"https://example.invalid/min.tar.gz","digest":"sha256:$DIGEST_B","size":50}
+]}
+EOF
+SELECT_RESULT="$(
+	PATH="$LIB_TEST_DIR:$PATH" TMP_ROOT="$LIB_TEST_DIR" sh -c '
+		. "$1"
+		select_release_asset "$2" oxidns-x86_64-unknown-linux-musl.tar.gz || exit 7
+		printf "%s|%s|%s|%s|%s\n" "$SELECT_TAG" "$SELECT_ASSET_NAME" "$SELECT_URL" "$SELECT_SHA256" "$SELECT_SIZE"
+	' sh "$LIB_DIR/archive.sh" "$LIB_TEST_DIR/release.json"
+)"
+test "$SELECT_RESULT" = "v1.2.3|oxidns-x86_64-unknown-linux-musl.tar.gz|https://example.invalid/full.tar.gz|$DIGEST_A|100"
+SELECT_MISS_RC=0
+PATH="$LIB_TEST_DIR:$PATH" TMP_ROOT="$LIB_TEST_DIR" sh -c '
+	. "$1"
+	select_release_asset "$2" does-not-exist.tar.gz
+' sh "$LIB_DIR/archive.sh" "$LIB_TEST_DIR/release.json" || SELECT_MISS_RC=$?
+test "$SELECT_MISS_RC" -ne 0
+
+cat > "$LIB_TEST_DIR/full.yaml" <<'EOF'
+api:
+  http:
+    listen: ":9199"
+    webui:
+      root: "./webui"
+EOF
+sh -c '
+	. "$1"
+	default_api_listen() { printf "0.0.0.0:9199"; }
+	. "$2"
+	write_openwrt_default_config "$3" "$4"
+' sh "$LIB_DIR/status.sh" "$LIB_DIR/core-install.sh" "$LIB_TEST_DIR/full.yaml" "$LIB_TEST_DIR/full.openwrt.yaml"
+grep -q '    listen: "0.0.0.0:9199"' "$LIB_TEST_DIR/full.openwrt.yaml"
+grep -q '      root: "/usr/share/oxidns/webui"' "$LIB_TEST_DIR/full.openwrt.yaml"
+cat > "$LIB_TEST_DIR/minimal.yaml" <<'EOF'
+# api:
+#   http:
+#     listen: ":9199"
+#     webui:
+#       root: "./webui"
+EOF
+WRITE_CONFIG_RC=0
+sh -c '
+	. "$1"
+	default_api_listen() { printf "0.0.0.0:9199"; }
+	. "$2"
+	write_openwrt_default_config "$3" "$4"
+' sh "$LIB_DIR/status.sh" "$LIB_DIR/core-install.sh" "$LIB_TEST_DIR/minimal.yaml" "$LIB_TEST_DIR/minimal.openwrt.yaml" || WRITE_CONFIG_RC=$?
+test "$WRITE_CONFIG_RC" -eq 42
+
+PATH_RESULT="$(
+	sh -c '
+		. "$1"
+		for p in /etc/oxidns/config.yaml /etc/passwd; do
+			if valid_config_path_setting "$p"; then printf "%s accept\n" "$p"; else printf "%s reject\n" "$p"; fi
+		done
+		for p in /var/lib/oxidns /var; do
+			if valid_working_dir_setting "$p"; then printf "%s accept\n" "$p"; else printf "%s reject\n" "$p"; fi
+		done
+	' sh "$LIB_DIR/paths.sh"
+)"
+printf '%s\n' "$PATH_RESULT" | grep -q '^/etc/oxidns/config.yaml accept$'
+printf '%s\n' "$PATH_RESULT" | grep -q '^/etc/passwd reject$'
+printf '%s\n' "$PATH_RESULT" | grep -q '^/var/lib/oxidns accept$'
+printf '%s\n' "$PATH_RESULT" | grep -q '^/var reject$'
+
+cat > "$LIB_TEST_DIR/listen.yaml" <<'EOF'
+api:
+  http:
+    listen: "127.0.0.1:9199"
+EOF
+LISTEN_RESULT="$(CONFIG_PATH="$LIB_TEST_DIR/listen.yaml" sh -c '. "$1"; config_api_listen' sh "$LIB_DIR/yaml.sh")"
+test "$LISTEN_RESULT" = '127.0.0.1:9199'
+
+LIB_MISSING_RC=0
+LIB_MISSING_OUT="$(OXIDNS_LIB_DIR="$LIB_TEST_DIR/nonexistent" root/usr/libexec/rpcd/luci.oxidns list 2>&1)" || LIB_MISSING_RC=$?
+test "$LIB_MISSING_RC" -ne 0
+printf '%s\n' "$LIB_MISSING_OUT" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (v.code !== "lib_missing") process.exit(1);'
+rm -rf "$LIB_TEST_DIR"
 
 INIT_STUB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-init-stub.XXXXXX")"
 printf '#!/bin/sh\nsleep 30\n' > "$INIT_STUB_DIR/oxidns"
@@ -287,6 +422,9 @@ tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz postinst
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz postrm
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz etc/init.d/oxidns
+for lib in fs json redact paths target yaml settings progress download service archive config-io status logs core-install core-upload core-remove; do
+	tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz "usr/share/oxidns/rpcd/lib/$lib.sh"
+done
 tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" control.tar.gz
 tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" data.tar.gz
 tar_nested_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" control.tar.gz postinst
@@ -299,6 +437,9 @@ tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" etc/config
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" usr/share/luci/menu.d
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" www/luci-static/resources/view/oxidns
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" usr/libexec/rpcd/luci.oxidns
+for lib in fs json redact paths target yaml settings progress download service archive config-io status logs core-install core-upload core-remove; do
+	tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" "usr/share/oxidns/rpcd/lib/$lib.sh"
+done
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" etc/init.d/oxidns
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-install
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-upgrade
