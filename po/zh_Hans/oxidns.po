@@ -16,6 +16,9 @@ msgstr "当前已配置 Token。输入新值可替换现有 Token。"
 msgid "Actions"
 msgstr "操作"
 
+msgid "App logs"
+msgstr "App 日志"
+
 msgid "Applying service action..."
 msgstr "正在执行服务操作..."
 
@@ -69,6 +72,9 @@ msgstr "控制 OxiDNS 的 OpenWrt init 服务。"
 
 msgid "Core"
 msgstr "内核"
+
+msgid "Core logs"
+msgstr "核心日志"
 
 msgid "Core Status"
 msgstr "内核状态"
@@ -361,8 +367,8 @@ msgstr "校验 release 摘要"
 msgid "Version"
 msgstr "版本"
 
-msgid "View recent OxiDNS entries from OpenWrt logread."
-msgstr "查看 OpenWrt logread 中最近的 OxiDNS 条目。"
+msgid "View recent OxiDNS core output or luci-app-oxidns activity from OpenWrt logread. Real-time install, upload and removal progress is shown on the Core page."
+msgstr "查看 OpenWrt logread 中最近的 OxiDNS 核心输出或 luci-app-oxidns 活动。安装、上传和移除的实时进度请在 Core 页查看。"
 
 msgid "WebUI"
 msgstr "WebUI"

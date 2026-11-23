@@ -14,6 +14,9 @@ msgstr ""
 msgid "Actions"
 msgstr ""
 
+msgid "App logs"
+msgstr ""
+
 msgid "Applying service action..."
 msgstr ""
 
@@ -66,6 +69,9 @@ msgid "Control the OpenWrt init service for OxiDNS."
 msgstr ""
 
 msgid "Core"
+msgstr ""
+
+msgid "Core logs"
 msgstr ""
 
 msgid "Core Status"
@@ -356,7 +362,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-msgid "View recent OxiDNS entries from OpenWrt logread."
+msgid "View recent OxiDNS core output or luci-app-oxidns activity from OpenWrt logread. Real-time install, upload and removal progress is shown on the Core page."
 msgstr ""
 
 msgid "WebUI"
