@@ -204,6 +204,42 @@ EOF
 LISTEN_RESULT="$(CONFIG_PATH="$LIB_TEST_DIR/listen.yaml" sh -c '. "$1"; config_api_listen' sh "$LIB_DIR/yaml.sh")"
 test "$LISTEN_RESULT" = '127.0.0.1:9199'
 
+# Log channels: "core" is oxidns[pid]:, "app" is luci-app-oxidns (with or
+# without pid). The old core pattern also matched the app tag; these
+# assertions pin down the fixed, separated behaviour.
+cat > "$LIB_TEST_DIR/logread" <<'EOF'
+#!/bin/sh
+printf '%s\n' \
+	'Jan  1 00:00:00 OpenWrt oxidns[123]: 2026-01-01T00:00:00+00:00 INFO oxidns::app: core line' \
+	'Jan  1 00:00:01 OpenWrt luci-app-oxidns[456]: service restart succeeded' \
+	'Jan  1 00:00:02 OpenWrt luci-app-oxidns: service start ignored: OxiDNS core is not installed'
+EOF
+chmod 755 "$LIB_TEST_DIR/logread"
+read_channel() {
+	PATH="$LIB_TEST_DIR:$PATH" TMP_ROOT="$LIB_TEST_DIR" sh -c '
+		. "$1"
+		read_logread_logs 20 "$2" "$3"
+		cat "$2"
+	' sh "$LIB_DIR/logs.sh" "$LIB_TEST_DIR/channel.log" "$1"
+}
+CORE_CHANNEL="$(read_channel core)"
+printf '%s\n' "$CORE_CHANNEL" | grep -q 'core line'
+! printf '%s\n' "$CORE_CHANNEL" | grep -q 'service restart succeeded'
+! printf '%s\n' "$CORE_CHANNEL" | grep -q 'service start ignored'
+APP_CHANNEL="$(read_channel app)"
+printf '%s\n' "$APP_CHANNEL" | grep -q 'service restart succeeded'
+printf '%s\n' "$APP_CHANNEL" | grep -q 'service start ignored'
+! printf '%s\n' "$APP_CHANNEL" | grep -q 'core line'
+DEFAULT_CHANNEL="$(PATH="$LIB_TEST_DIR:$PATH" TMP_ROOT="$LIB_TEST_DIR" sh -c '
+	. "$1"
+	read_logread_logs 20 "$2"
+	cat "$2"
+' sh "$LIB_DIR/logs.sh" "$LIB_TEST_DIR/channel.log")"
+printf '%s\n' "$DEFAULT_CHANNEL" | grep -q 'core line'
+! printf '%s\n' "$DEFAULT_CHANNEL" | grep -q 'service restart succeeded'
+printf '%s' '{"limit":"20","channel":"app"}' | root/usr/libexec/rpcd/luci.oxidns call logs_recent |
+	json_ok "v.ok === true && v.source === 'logread' && v.component === 'app' && Array.isArray(v.lines)"
+
 LIB_MISSING_RC=0
 LIB_MISSING_OUT="$(OXIDNS_LIB_DIR="$LIB_TEST_DIR/nonexistent" root/usr/libexec/rpcd/luci.oxidns list 2>&1)" || LIB_MISSING_RC=$?
 test "$LIB_MISSING_RC" -ne 0
