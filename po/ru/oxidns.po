@@ -1,0 +1,389 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-oxidns\n"
+"PO-Revision-Date: 2026-12-04 22:40+0300\n"
+"Last-Translator: Dmitry <30704800+bardimnik@users.noreply.github.com>\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "A token is currently configured. Enter a new value to replace it."
+msgstr "Токен уже настроен. Введите новое значение, чтобы заменить его."
+
+msgid "Actions"
+msgstr "Действия"
+
+msgid "Applying service action..."
+msgstr "Выполнение действия со службой..."
+
+msgid "Available"
+msgstr "Доступно"
+
+msgid "Binary path"
+msgstr "Путь к бинарному файлу"
+
+msgid "Build"
+msgstr "Сборка"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Bundle"
+msgstr "Бандл"
+
+msgid "Clear"
+msgstr "Очистить"
+
+msgid "Clear configured GitHub token"
+msgstr "Очистить сохранённый токен GitHub"
+
+msgid "Clear configured download proxy"
+msgstr "Очистить сохранённый прокси загрузки"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Command output"
+msgstr "Вывод команды"
+
+msgid "Config path"
+msgstr "Путь к конфигурации"
+
+msgid "Configuration"
+msgstr "Конфигурация"
+
+msgid "Configuration and working directory data are preserved unless selected below."
+msgstr "Данные конфигурации и рабочего каталога сохраняются, если ниже не отмечено иное."
+
+msgid "Configure OxiDNS core download sources, runtime paths, and optional download credentials."
+msgstr "Настройка источников загрузки ядра OxiDNS, путей среды выполнения и необязательных учётных данных для загрузки."
+
+msgid "Confirm"
+msgstr "Подтвердить"
+
+msgid "Control the OpenWrt init service for OxiDNS."
+msgstr "Управление службой инициализации OpenWrt для OxiDNS."
+
+msgid "Core"
+msgstr "Ядро"
+
+msgid "Core Status"
+msgstr "Состояние ядра"
+
+msgid "Core bundle"
+msgstr "Бандл ядра"
+
+msgid "Core operation completed."
+msgstr "Операция с ядром завершена."
+
+msgid "Core operation failed"
+msgstr "Операция с ядром не удалась"
+
+msgid "Core repository"
+msgstr "Репозиторий ядра"
+
+msgid "Delete configuration file"
+msgstr "Удалить файл конфигурации"
+
+msgid "Delete working directory"
+msgstr "Удалить рабочий каталог"
+
+msgid "Disable"
+msgstr "Отключить"
+
+msgid "Download proxy"
+msgstr "Прокси для загрузки"
+
+msgid "Download core archive"
+msgstr "Загрузить архив ядра"
+
+msgid "Download release metadata"
+msgstr "Загрузить метаданные релиза"
+
+msgid "Edit, validate, and save the full OxiDNS YAML configuration file."
+msgstr "Редактирование, проверка и сохранение полного YAML-файла конфигурации OxiDNS."
+
+msgid "Enable"
+msgstr "Включить"
+
+msgid "Error"
+msgstr "Ошибка"
+
+msgid "Error code"
+msgstr "Код ошибки"
+
+msgid "Example: http://127.0.0.1:7890"
+msgstr "Пример: http://127.0.0.1:7890"
+
+msgid "Failed to save settings"
+msgstr "Не удалось сохранить настройки"
+
+msgid "Format: http://host:port, https://host:port, socks5://host:port, or socks5h://host:port. Use http://user:pass@host:port when authentication is required."
+msgstr "Формат: http://host:port, https://host:port, socks5://host:port или socks5h://host:port. Если требуется аутентификация, используйте http://user:pass@host:port."
+
+msgid "GitHub token"
+msgstr "Токен GitHub"
+
+msgid "Install Core"
+msgstr "Установить ядро"
+
+msgid "Install core files"
+msgstr "Установить файлы ядра"
+
+msgid "Install the OxiDNS core before editing the configuration."
+msgstr "Установите ядро OxiDNS перед редактированием конфигурации."
+
+msgid "Install the OxiDNS core before using service controls."
+msgstr "Установите ядро OxiDNS перед использованием управления службой."
+
+msgid "Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself."
+msgstr "Установка или восстановление бинарного файла ядра OxiDNS. Последующие обновления выполняет сам OxiDNS."
+
+msgid "Installed"
+msgstr "Установлено"
+
+msgid "Installing OxiDNS core..."
+msgstr "Установка ядра OxiDNS..."
+
+msgid "Installing uploaded OxiDNS core..."
+msgstr "Установка загруженного ядра OxiDNS..."
+
+msgid "Logs"
+msgstr "Журналы"
+
+msgid "LuCI backend"
+msgstr "Бэкенд LuCI"
+
+msgid "LuCI can download the official OxiDNS release archive or install an uploaded .tar.gz archive or single oxidns binary. Future upgrades are handled by the OxiDNS core."
+msgstr "LuCI может загрузить официальный архив релиза OxiDNS или установить загруженный архив .tar.gz либо отдельный бинарный файл oxidns. Последующие обновления выполняет само ядро OxiDNS."
+
+msgid "Manage the OxiDNS runtime, service, configuration, and logs from LuCI."
+msgstr "Управление средой выполнения, службой, конфигурацией и журналами OxiDNS из LuCI."
+
+msgid "No"
+msgstr "Нет"
+
+msgid "Not installed"
+msgstr "Не установлено"
+
+msgid "Operation completed."
+msgstr "Операция завершена."
+
+msgid "Operation failed"
+msgstr "Операция не удалась"
+
+msgid "Optional. The token is never shown after saving."
+msgstr "Необязательно. После сохранения токен не отображается."
+
+msgid "Open WebUI"
+msgstr "Открыть WebUI"
+
+msgid "Overview"
+msgstr "Обзор"
+
+msgid "OxiDNS"
+msgstr "OxiDNS"
+
+msgid "OxiDNS Configuration"
+msgstr "Конфигурация OxiDNS"
+
+msgid "OxiDNS Core"
+msgstr "Ядро OxiDNS"
+
+msgid "OxiDNS Logs"
+msgstr "Журналы OxiDNS"
+
+msgid "OxiDNS Settings"
+msgstr "Настройки OxiDNS"
+
+msgid "OxiDNS is already disabled on boot."
+msgstr "OxiDNS уже отключён от автозапуска."
+
+msgid "OxiDNS is already enabled on boot."
+msgstr "OxiDNS уже включён в автозапуск."
+
+msgid "OxiDNS is already running."
+msgstr "OxiDNS уже работает."
+
+msgid "OxiDNS is already stopped."
+msgstr "OxiDNS уже остановлен."
+
+msgid "Path"
+msgstr "Путь"
+
+msgid "Pause"
+msgstr "Пауза"
+
+msgid "Prepare download"
+msgstr "Подготовить загрузку"
+
+msgid "Reason"
+msgstr "Причина"
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Remove Core"
+msgstr "Удалить ядро"
+
+msgid "Remove OxiDNS Core"
+msgstr "Удалить ядро OxiDNS"
+
+msgid "Remove the OxiDNS core binary and Web UI files."
+msgstr "Удалить бинарный файл ядра OxiDNS и файлы WebUI."
+
+msgid "Removing OxiDNS core..."
+msgstr "Удаление ядра OxiDNS..."
+
+msgid "Repair Reinstall"
+msgstr "Восстановить (переустановить)"
+
+msgid "Repair reinstalling OxiDNS core..."
+msgstr "Восстановление и переустановка ядра OxiDNS..."
+
+msgid "Restart"
+msgstr "Перезапустить"
+
+msgid "Restart service"
+msgstr "Перезапустить службу"
+
+msgid "Resume"
+msgstr "Продолжить"
+
+msgid "Running"
+msgstr "Работает"
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Save & Restart"
+msgstr "Сохранить и перезапустить"
+
+msgid "Save Settings"
+msgstr "Сохранить настройки"
+
+msgid "Saving and restarting service..."
+msgstr "Сохранение и перезапуск службы..."
+
+msgid "Saving configuration..."
+msgstr "Сохранение конфигурации..."
+
+msgid "Saving settings..."
+msgstr "Сохранение настроек..."
+
+msgid "Service"
+msgstr "Служба"
+
+msgid "Service action completed."
+msgstr "Действие со службой выполнено."
+
+msgid "Service action failed"
+msgstr "Действие со службой не удалось"
+
+msgid "Service status"
+msgstr "Состояние службы"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Settings saved."
+msgstr "Настройки сохранены."
+
+msgid "Select release archive"
+msgstr "Выбрать архив релиза"
+
+msgid "Stage"
+msgstr "Этап"
+
+msgid "Start"
+msgstr "Запустить"
+
+msgid "Start on boot"
+msgstr "Автозапуск при загрузке"
+
+msgid "Start the OxiDNS service before opening WebUI."
+msgstr "Запустите службу OxiDNS перед открытием WebUI."
+
+msgid "Stop"
+msgstr "Остановить"
+
+msgid "Stopped"
+msgstr "Остановлен"
+
+msgid "Target"
+msgstr "Целевая платформа"
+
+msgid "Details"
+msgstr "Подробности"
+
+msgid "Unable to query OxiDNS status"
+msgstr "Не удалось получить состояние OxiDNS"
+
+msgid "Unable to load configuration."
+msgstr "Не удалось загрузить конфигурацию."
+
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgid "Upload has been cancelled"
+msgstr "Загрузка отменена"
+
+msgid "Upload Core"
+msgstr "Загрузить ядро"
+
+msgid "Validate"
+msgstr "Проверить"
+
+msgid "Validate core archive"
+msgstr "Проверить архив ядра"
+
+msgid "Validate uploaded core"
+msgstr "Проверить загруженное ядро"
+
+msgid "Validating configuration..."
+msgstr "Проверка конфигурации..."
+
+msgid "Unpack core archive"
+msgstr "Распаковать архив ядра"
+
+msgid "Verify checksum"
+msgstr "Проверить контрольную сумму"
+
+msgid "Verify release digest"
+msgstr "Проверить дайджест релиза"
+
+msgid "Version"
+msgstr "Версия"
+
+msgid "View recent OxiDNS entries from OpenWrt logread."
+msgstr "Просмотр последних записей OxiDNS из системного журнала OpenWrt (logread)."
+
+msgid "WebUI"
+msgstr "WebUI"
+
+msgid "WebUI files are not installed."
+msgstr "Файлы WebUI не установлены."
+
+msgid "WebUI listens on loopback only. Configure the HTTP listen address to a LAN-reachable address, or use an SSH tunnel."
+msgstr "WebUI принимает подключения только на локальном интерфейсе (loopback). Укажите в настройках HTTP адрес, доступный из локальной сети, или используйте SSH-туннель."
+
+msgid "Waiting for command output..."
+msgstr "Ожидание вывода команды..."
+
+msgid "Working directory"
+msgstr "Рабочий каталог"
+
+msgid "Write to system log"
+msgstr "Записывать в системный журнал"
+
+msgid "When disabled, the LuCI log page no longer shows new runtime logs. Restart OxiDNS after changing this setting."
+msgstr "Если отключено, страница журналов LuCI перестаёт показывать новые записи. После изменения настройки перезапустите OxiDNS."
+
+msgid "YAML"
+msgstr "YAML"
+
+msgid "Yes"
+msgstr "Да"
