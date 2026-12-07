@@ -1,6 +1,6 @@
 # luci-app-oxidns
 
-语言：中文 | [English](./README.en.md)
+语言：中文 | [English](./README.en.md) | [Русский](./README.ru.md)
 
 `luci-app-oxidns` 是 OxiDNS 的 OpenWrt / LuCI 管理插件。安装后，LuCI 会出现 `Services -> OxiDNS` 页面，用来安装 OxiDNS 内核二进制、管理 OpenWrt 服务、编辑配置和查看日志。
 
@@ -10,6 +10,7 @@
 
 - `luci-app-oxidns`：LuCI 管理页面、rpcd 后端和 OpenWrt init 服务脚本。
 - `luci-i18n-oxidns-zh-cn`：可选简体中文语言包。
+- `luci-i18n-oxidns-ru`：可选俄语语言包。
 
 ## 安装 LuCI 插件
 

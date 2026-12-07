@@ -309,9 +309,6 @@ tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz postinst
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz postrm
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz etc/init.d/oxidns
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" control.tar.gz
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" data.tar.gz
-tar_nested_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" control.tar.gz postinst
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .PKGINFO
 tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .PKGINFO '^arch = noarch$'
 tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .PKGINFO '^datahash = [0-9a-f][0-9a-f]*$'
@@ -325,13 +322,26 @@ tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" etc/init.d/oxidns
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-install
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-upgrade
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-deinstall
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .PKGINFO
-tar_member_contains "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .PKGINFO '^arch = noarch$'
-tar_member_contains "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .PKGINFO '^datahash = [0-9a-f][0-9a-f]*$'
-apk_data_has_checksum "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk"
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" usr/lib/lua/luci/i18n
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" usr/lib/lua/luci/i18n/oxidns.zh-cn.lmo
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .post-install
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .post-upgrade
+
+for locale in zh-cn ru; do
+	package="luci-i18n-oxidns-$locale"
+	i18n_base="$DIST_DIR/${package}_0.1.0-r1_all"
+	lmo="usr/lib/lua/luci/i18n/oxidns.$locale.lmo"
+	defaults="etc/uci-defaults/$package"
+	tar_has_member "$i18n_base.ipk" control.tar.gz
+	tar_has_member "$i18n_base.ipk" data.tar.gz
+	tar_nested_has_member "$i18n_base.ipk" control.tar.gz postinst
+	tar_nested_has_member "$i18n_base.ipk" data.tar.gz "$lmo"
+	tar_nested_has_member "$i18n_base.ipk" data.tar.gz "$defaults"
+	tar_has_member "$i18n_base.apk" .PKGINFO
+	tar_member_contains "$i18n_base.apk" .PKGINFO '^arch = noarch$'
+	tar_member_contains "$i18n_base.apk" .PKGINFO '^datahash = [0-9a-f][0-9a-f]*$'
+	apk_data_has_checksum "$i18n_base.apk"
+	tar_has_member "$i18n_base.apk" usr/lib/lua/luci/i18n
+	tar_has_member "$i18n_base.apk" "$lmo"
+	tar_has_member "$i18n_base.apk" "$defaults"
+	tar_member_contains "$i18n_base.apk" .post-install "/$defaults"
+	tar_member_contains "$i18n_base.apk" .post-upgrade "/$defaults"
+done
 
 rm -rf "$DIST_DIR"

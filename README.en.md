@@ -1,6 +1,6 @@
 # luci-app-oxidns
 
-Language: [中文](./README.md) | English
+Language: [中文](./README.md) | English | [Русский](./README.ru.md)
 
 `luci-app-oxidns` is the LuCI management app for OxiDNS on OpenWrt. After installation, LuCI adds `Services -> OxiDNS` pages for installing the OxiDNS core binary, managing the OpenWrt service, editing configuration, and viewing logs.
 
@@ -10,6 +10,7 @@ This repository provides only a simple implementation for installing and managin
 
 - `luci-app-oxidns`: LuCI pages, rpcd backend, and OpenWrt init service script.
 - `luci-i18n-oxidns-zh-cn`: optional Simplified Chinese translation package.
+- `luci-i18n-oxidns-ru`: optional Russian translation package.
 
 ## Install The LuCI App
 

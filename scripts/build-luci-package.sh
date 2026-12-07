@@ -7,8 +7,6 @@ OUT_DIR="${2:-dist}"
 PKG_VERSION="$(printf '%s' "$VERSION" | sed 's/^v//')"
 PKG_NAME="luci-app-oxidns"
 PKG_FILE_BASE="${PKG_NAME}_${PKG_VERSION}-r1_all"
-I18N_PKG_NAME="luci-i18n-oxidns-zh-cn"
-I18N_FILE_BASE="${I18N_PKG_NAME}_${PKG_VERSION}-r1_all"
 
 need_cmd() {
 	command -v "$1" >/dev/null 2>&1 || {
@@ -122,11 +120,12 @@ EOF
 
 write_i18n_postinst_script() {
 	out="$1"
-	cat > "$out" <<'EOF'
+	defaults_script="/etc/uci-defaults/$2"
+	cat > "$out" <<EOF
 #!/bin/sh
-[ -n "${IPKG_INSTROOT:-}" ] && exit 0
-if [ -x /etc/uci-defaults/luci-i18n-oxidns-zh-cn ]; then
-	/etc/uci-defaults/luci-i18n-oxidns-zh-cn >/dev/null 2>&1 || true
+[ -n "\${IPKG_INSTROOT:-}" ] && exit 0
+if [ -x "$defaults_script" ]; then
+	"$defaults_script" >/dev/null 2>&1 || true
 fi
 rm -f /tmp/luci-indexcache* 2>/dev/null || true
 rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
@@ -141,9 +140,6 @@ EOF
 CONTROL_DIR="$TMP_DIR/control"
 DATA_DIR="$TMP_DIR/data"
 APK_CONTROL_DIR="$TMP_DIR/apk-control"
-I18N_CONTROL_DIR="$TMP_DIR/i18n-control"
-I18N_DATA_DIR="$TMP_DIR/i18n-data"
-I18N_APK_CONTROL_DIR="$TMP_DIR/i18n-apk-control"
 mkdir -p "$CONTROL_DIR" "$DATA_DIR" "$APK_CONTROL_DIR" "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
@@ -205,66 +201,73 @@ create_apk "$OUT_DIR/${PKG_FILE_BASE}.apk" "$APK_CONTROL_DIR" "$DATA_DIR"
 printf 'Wrote %s\n' "$OUT_DIR/${PKG_FILE_BASE}.ipk"
 printf 'Wrote %s\n' "$OUT_DIR/${PKG_FILE_BASE}.apk"
 
-if [ -f po/zh_Hans/oxidns.po ]; then
-	mkdir -p "$I18N_CONTROL_DIR" "$I18N_APK_CONTROL_DIR" "$I18N_DATA_DIR/usr/lib/lua/luci/i18n" "$I18N_DATA_DIR/etc/uci-defaults"
+(cd "$OUT_DIR" && sha256sum "${PKG_FILE_BASE}.ipk" "${PKG_FILE_BASE}.apk") > "$TMP_DIR/sha256sums.txt"
 
-	cat > "$I18N_CONTROL_DIR/control" <<-EOF
-	Package: $I18N_PKG_NAME
+build_i18n_package() (
+	po_file="po/$1/oxidns.po"
+	locale="$2"
+	language_label="$3"
+	description="$4 translation for $PKG_NAME"
+	[ -f "$po_file" ] || return 0
+
+	package="luci-i18n-oxidns-$locale"
+	file_base="${package}_${PKG_VERSION}-r1_all"
+	uci_language="$(printf '%s' "$locale" | tr '-' '_')"
+	control_dir="$TMP_DIR/$locale/control"
+	data_dir="$TMP_DIR/$locale/data"
+	apk_control_dir="$TMP_DIR/$locale/apk-control"
+	mkdir -p "$control_dir" "$apk_control_dir" "$data_dir/usr/lib/lua/luci/i18n" "$data_dir/etc/uci-defaults"
+
+	cat > "$control_dir/control" <<-EOF
+	Package: $package
 	Version: $PKG_VERSION-r1
 	Architecture: all
 	Maintainer: Sven Shi <isvenshi@gmail.com>
-Depends: $PKG_NAME
-Source: https://github.com/svenshi/luci-app-oxidns
-Section: luci
-Priority: optional
-	Description: Simplified Chinese translation for luci-app-oxidns
+	Depends: $PKG_NAME
+	Source: https://github.com/svenshi/luci-app-oxidns
+	Section: luci
+	Priority: optional
+	Description: $description
 	EOF
 
-	cat > "$I18N_DATA_DIR/etc/uci-defaults/$I18N_PKG_NAME" <<-'EOF'
-	uci set luci.languages.zh_cn='简体中文 (Simplified Chinese)'
+	cat > "$data_dir/etc/uci-defaults/$package" <<-EOF
+	uci set luci.languages.$uci_language='$language_label'
 	uci commit luci
 	EOF
-	chmod 755 "$I18N_DATA_DIR/etc/uci-defaults/$I18N_PKG_NAME"
-	write_i18n_postinst_script "$I18N_CONTROL_DIR/postinst"
+	chmod 755 "$data_dir/etc/uci-defaults/$package"
+	write_i18n_postinst_script "$control_dir/postinst" "$package"
 
-	node scripts/po2lmo.mjs po/zh_Hans/oxidns.po "$I18N_DATA_DIR/usr/lib/lua/luci/i18n/oxidns.zh-cn.lmo"
+	lmo_file="$data_dir/usr/lib/lua/luci/i18n/oxidns.$locale.lmo"
+	node scripts/po2lmo.mjs "$po_file" "$lmo_file"
+	test -s "$lmo_file"
 
-	tar_create_gz "$TMP_DIR/control.tar.gz" -C "$I18N_CONTROL_DIR" .
-	tar_create_gz "$TMP_DIR/data.tar.gz" -C "$I18N_DATA_DIR" .
-	create_ipk "$OUT_DIR/${I18N_FILE_BASE}.ipk" "$TMP_DIR/control.tar.gz" "$TMP_DIR/data.tar.gz"
+	tar_create_gz "$TMP_DIR/control.tar.gz" -C "$control_dir" .
+	tar_create_gz "$TMP_DIR/data.tar.gz" -C "$data_dir" .
+	create_ipk "$OUT_DIR/$file_base.ipk" "$TMP_DIR/control.tar.gz" "$TMP_DIR/data.tar.gz"
 
-	cat > "$I18N_APK_CONTROL_DIR/.PKGINFO" <<-EOF
-	pkgname = $I18N_PKG_NAME
+	cat > "$apk_control_dir/.PKGINFO" <<-EOF
+	pkgname = $package
 	pkgver = $PKG_VERSION-r1
-	pkgdesc = Simplified Chinese translation for luci-app-oxidns
+	pkgdesc = $description
 	url = https://github.com/svenshi/luci-app-oxidns
 	builddate = $(date +%s)
 	packager = Sven Shi <isvenshi@gmail.com>
-	size = $(installed_size "$I18N_DATA_DIR")
+	size = $(installed_size "$data_dir")
 	arch = noarch
-	origin = $I18N_PKG_NAME
+	origin = $package
 	license = GPL-3.0-or-later
 	depend = $PKG_NAME
 	EOF
-	write_i18n_postinst_script "$I18N_APK_CONTROL_DIR/.post-install"
-	cp "$I18N_APK_CONTROL_DIR/.post-install" "$I18N_APK_CONTROL_DIR/.post-upgrade"
+	cp "$control_dir/postinst" "$apk_control_dir/.post-install"
+	cp "$control_dir/postinst" "$apk_control_dir/.post-upgrade"
 
-	create_apk "$OUT_DIR/${I18N_FILE_BASE}.apk" "$I18N_APK_CONTROL_DIR" "$I18N_DATA_DIR"
+	create_apk "$OUT_DIR/$file_base.apk" "$apk_control_dir" "$data_dir"
 
-	(
-		cd "$OUT_DIR"
-		sha256sum \
-			"${PKG_FILE_BASE}.ipk" \
-			"${PKG_FILE_BASE}.apk" \
-			"${I18N_FILE_BASE}.ipk" \
-			"${I18N_FILE_BASE}.apk"
-	) > "$OUT_DIR/sha256sums.txt"
+	(cd "$OUT_DIR" && sha256sum "$file_base.ipk" "$file_base.apk") >> "$TMP_DIR/sha256sums.txt"
+	printf 'Wrote %s\n' "$OUT_DIR/$file_base.ipk"
+	printf 'Wrote %s\n' "$OUT_DIR/$file_base.apk"
+)
 
-	printf 'Wrote %s\n' "$OUT_DIR/${I18N_FILE_BASE}.ipk"
-	printf 'Wrote %s\n' "$OUT_DIR/${I18N_FILE_BASE}.apk"
-else
-	(
-		cd "$OUT_DIR"
-		sha256sum "${PKG_FILE_BASE}.ipk" "${PKG_FILE_BASE}.apk"
-	) > "$OUT_DIR/sha256sums.txt"
-fi
+build_i18n_package zh_Hans zh-cn '简体中文 (Simplified Chinese)' 'Simplified Chinese'
+build_i18n_package ru ru 'Русский (Russian)' Russian
+mv "$TMP_DIR/sha256sums.txt" "$OUT_DIR/sha256sums.txt"
