@@ -10,11 +10,32 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "A password is currently configured. Enter a new value to replace it."
+msgstr "当前已配置密码。输入新值可替换现有密码。"
+
 msgid "A token is currently configured. Enter a new value to replace it."
 msgstr "当前已配置 Token。输入新值可替换现有 Token。"
 
 msgid "Actions"
 msgstr "操作"
+
+msgid "Allowed CORS origins"
+msgstr "允许的 CORS 来源"
+
+msgid "API"
+msgstr "API"
+
+msgid "API basic auth requires both username and password."
+msgstr "API Basic 认证需要同时填写用户名和密码。"
+
+msgid "API SSL cert and key must be configured together."
+msgstr "API SSL 证书与私钥必须成对配置。"
+
+msgid "API SSL client CA is required when client certificate verification is enabled."
+msgstr "启用客户端证书校验时必须配置客户端 CA。"
+
+msgid "API WebUI root is required when WebUI options are set."
+msgstr "配置 WebUI 选项时必须填写 WebUI 根目录。"
 
 msgid "App logs"
 msgstr "App 日志"
@@ -24,6 +45,12 @@ msgstr "正在执行服务操作..."
 
 msgid "Available"
 msgstr "可用"
+
+msgid "Basic auth password"
+msgstr "Basic 认证密码"
+
+msgid "Basic auth username"
+msgstr "Basic 认证用户名"
 
 msgid "Binary path"
 msgstr "二进制路径"
@@ -46,8 +73,14 @@ msgstr "清除已配置的 GitHub Token"
 msgid "Clear configured download proxy"
 msgstr "清除已配置的下载代理"
 
+msgid "Client CA certificate"
+msgstr "客户端 CA 证书"
+
 msgid "Close"
 msgstr "关闭"
+
+msgid "Comma-separated list of Origin values."
+msgstr "以逗号分隔的 Origin 列表。"
 
 msgid "Command output"
 msgstr "命令输出"
@@ -157,6 +190,18 @@ msgstr "正在安装 OxiDNS 内核..."
 msgid "Installing uploaded OxiDNS core..."
 msgstr "正在安装上传的 OxiDNS 内核..."
 
+msgid "Listen address"
+msgstr "监听地址"
+
+msgid "Log"
+msgstr "日志"
+
+msgid "Log file"
+msgstr "日志文件"
+
+msgid "Log level"
+msgstr "日志级别"
+
 msgid "Logs"
 msgstr "日志"
 
@@ -168,6 +213,9 @@ msgstr "LuCI 可以下载官方 OxiDNS release archive，也可以安装上传�
 
 msgid "Manage the OxiDNS runtime, service, configuration, and logs from LuCI."
 msgstr "在 LuCI 中管理 OxiDNS 运行时、服务、配置和日志。"
+
+msgid "Max files"
+msgstr "最大保留文件数"
 
 msgid "No"
 msgstr "否"
@@ -187,6 +235,15 @@ msgstr "可选。保存后不会再显示 Token。"
 msgid "Open WebUI"
 msgstr "打开 WebUI"
 
+msgid "Override"
+msgstr "覆写"
+
+msgid "Override saved."
+msgstr "覆写已保存。"
+
+msgid "Override the global log and api sections without touching other configuration sections."
+msgstr "覆写全局配置的 log 与 api 段，不影响其它配置项。"
+
 msgid "Overview"
 msgstr "概览"
 
@@ -201,6 +258,9 @@ msgstr "OxiDNS 内核"
 
 msgid "OxiDNS Logs"
 msgstr "OxiDNS 日志"
+
+msgid "OxiDNS Override"
+msgstr "OxiDNS 覆写"
 
 msgid "OxiDNS Settings"
 msgstr "OxiDNS 设置"
@@ -253,6 +313,9 @@ msgstr "修复重装"
 msgid "Repair reinstalling OxiDNS core..."
 msgstr "正在修复重装 OxiDNS 内核..."
 
+msgid "Require client certificate"
+msgstr "要求客户端证书"
+
 msgid "Restart"
 msgstr "重启"
 
@@ -261,6 +324,12 @@ msgstr "重启服务"
 
 msgid "Resume"
 msgstr "继续"
+
+msgid "Rotation"
+msgstr "轮转策略"
+
+msgid "Rotation max files must be a non-negative integer."
+msgstr "最大保留文件数必须为非负整数。"
 
 msgid "Running"
 msgstr "运行中"
@@ -328,6 +397,12 @@ msgstr "目标架构"
 msgid "Details"
 msgstr "详情"
 
+msgid "TLS certificate"
+msgstr "TLS 证书"
+
+msgid "TLS private key"
+msgstr "TLS 私钥"
+
 msgid "Unable to query OxiDNS status"
 msgstr "无法查询 OxiDNS 状态"
 
@@ -376,11 +451,17 @@ msgstr "WebUI"
 msgid "WebUI files are not installed."
 msgstr "WebUI 文件尚未安装。"
 
+msgid "WebUI index"
+msgstr "WebUI 首页文件"
+
 msgid "WebUI listens on loopback only. Configure the HTTP listen address to a LAN-reachable address, or use an SSH tunnel."
 msgstr "WebUI 仅监听 loopback。请把 HTTP 监听地址配置为局域网可访问地址，或使用 SSH 隧道。"
 
 msgid "Waiting for command output..."
 msgstr "正在等待命令输出..."
+
+msgid "WebUI root"
+msgstr "WebUI 根目录"
 
 msgid "Working directory"
 msgstr "工作目录"

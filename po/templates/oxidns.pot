@@ -8,10 +8,31 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "A password is currently configured. Enter a new value to replace it."
+msgstr ""
+
 msgid "A token is currently configured. Enter a new value to replace it."
 msgstr ""
 
 msgid "Actions"
+msgstr ""
+
+msgid "Allowed CORS origins"
+msgstr ""
+
+msgid "API"
+msgstr ""
+
+msgid "API basic auth requires both username and password."
+msgstr ""
+
+msgid "API SSL cert and key must be configured together."
+msgstr ""
+
+msgid "API SSL client CA is required when client certificate verification is enabled."
+msgstr ""
+
+msgid "API WebUI root is required when WebUI options are set."
 msgstr ""
 
 msgid "App logs"
@@ -21,6 +42,12 @@ msgid "Applying service action..."
 msgstr ""
 
 msgid "Available"
+msgstr ""
+
+msgid "Basic auth password"
+msgstr ""
+
+msgid "Basic auth username"
 msgstr ""
 
 msgid "Binary path"
@@ -44,7 +71,13 @@ msgstr ""
 msgid "Clear configured download proxy"
 msgstr ""
 
+msgid "Client CA certificate"
+msgstr ""
+
 msgid "Close"
+msgstr ""
+
+msgid "Comma-separated list of Origin values."
 msgstr ""
 
 msgid "Command output"
@@ -155,6 +188,18 @@ msgstr ""
 msgid "Installing uploaded OxiDNS core..."
 msgstr ""
 
+msgid "Listen address"
+msgstr ""
+
+msgid "Log"
+msgstr ""
+
+msgid "Log file"
+msgstr ""
+
+msgid "Log level"
+msgstr ""
+
 msgid "Logs"
 msgstr ""
 
@@ -165,6 +210,9 @@ msgid "LuCI can download the official OxiDNS release archive or install an uploa
 msgstr ""
 
 msgid "Manage the OxiDNS runtime, service, configuration, and logs from LuCI."
+msgstr ""
+
+msgid "Max files"
 msgstr ""
 
 msgid "No"
@@ -185,6 +233,15 @@ msgstr ""
 msgid "Open WebUI"
 msgstr ""
 
+msgid "Override"
+msgstr ""
+
+msgid "Override saved."
+msgstr ""
+
+msgid "Override the global log and api sections without touching other configuration sections."
+msgstr ""
+
 msgid "Overview"
 msgstr ""
 
@@ -198,6 +255,9 @@ msgid "OxiDNS Core"
 msgstr ""
 
 msgid "OxiDNS Logs"
+msgstr ""
+
+msgid "OxiDNS Override"
 msgstr ""
 
 msgid "OxiDNS Settings"
@@ -248,6 +308,9 @@ msgstr ""
 msgid "Repair reinstalling OxiDNS core..."
 msgstr ""
 
+msgid "Require client certificate"
+msgstr ""
+
 msgid "Restart"
 msgstr ""
 
@@ -255,6 +318,12 @@ msgid "Restart service"
 msgstr ""
 
 msgid "Resume"
+msgstr ""
+
+msgid "Rotation"
+msgstr ""
+
+msgid "Rotation max files must be a non-negative integer."
 msgstr ""
 
 msgid "Running"
@@ -323,6 +392,12 @@ msgstr ""
 msgid "Details"
 msgstr ""
 
+msgid "TLS certificate"
+msgstr ""
+
+msgid "TLS private key"
+msgstr ""
+
 msgid "Unable to query OxiDNS status"
 msgstr ""
 
@@ -371,10 +446,16 @@ msgstr ""
 msgid "WebUI files are not installed."
 msgstr ""
 
+msgid "WebUI index"
+msgstr ""
+
 msgid "WebUI listens on loopback only. Configure the HTTP listen address to a LAN-reachable address, or use an SSH tunnel."
 msgstr ""
 
 msgid "Waiting for command output..."
+msgstr ""
+
+msgid "WebUI root"
 msgstr ""
 
 msgid "Working directory"
