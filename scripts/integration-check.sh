@@ -251,34 +251,68 @@ test "$LIB_MISSING_RC" -ne 0
 printf '%s\n' "$LIB_MISSING_OUT" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (v.code !== "lib_missing") process.exit(1);'
 rm -rf "$LIB_TEST_DIR"
 
-# Global log/api override: read hides the API password, save replaces only
-# log/api while preserving other sections and an unchanged stored password.
+# Global log/api override: values live in UCI oxidns.override and the runtime
+# config is generated at /var/oxidns/config.yaml (redirected via env in tests).
 OVERRIDE_TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-override-test.XXXXXX")"
+mkdir "$OVERRIDE_TEST_DIR/bin"
 cat > "$OVERRIDE_TEST_DIR/config.yaml" <<'EOF'
 runtime:
   worker_threads: 4
+# base api comment
 api:
-  http:
-    listen: ":9199"
-    auth:
-      type: basic
-      username: admin
-      password: secret-password
+  http: "127.0.0.1:9088"
 log:
   level: info
 # plugins comment
 plugins:
   - tag: main
 EOF
-OVERRIDE_READ="$(CONFIG_PATH="$OVERRIDE_TEST_DIR/config.yaml" TMP_ROOT="$OVERRIDE_TEST_DIR" sh -c '
-	load_settings() { :; }
-	. "$1"
-	. "$2"
-	. "$3"
-	emit_config_override_read
-' sh "$LIB_DIR/json.sh" "$LIB_DIR/fs.sh" "$LIB_DIR/config-override.sh")"
-printf '%s\n' "$OVERRIDE_READ" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (!v.ok || v.log.level !== "info" || v.api.http.listen !== ":9199" || v.api.http.auth.password !== "" || v.api_auth_password_set !== true || JSON.stringify(v).includes("secret-password")) process.exit(1);'
-mkdir "$OVERRIDE_TEST_DIR/bin"
+cat > "$OVERRIDE_TEST_DIR/uci-state" <<EOF
+oxidns.main.config_path=$OVERRIDE_TEST_DIR/config.yaml
+oxidns.override=override
+oxidns.override.log_level=info
+oxidns.override.api_http_listen=:9199
+oxidns.override.api_http_auth_username=admin
+oxidns.override.api_http_auth_password=secret-password
+EOF
+cat > "$OVERRIDE_TEST_DIR/bin/uci" <<'EOF'
+#!/bin/sh
+set -eu
+[ "${1:-}" = "-q" ] && shift
+CMD="${1:-}"
+shift || true
+STATE="${FAKE_UCI_STATE:?}"
+case "$CMD" in
+	get)
+		KEY="${1:-}"
+		[ -f "$STATE" ] || exit 1
+		grep -F "$KEY=" "$STATE" | tail -n 1 | sed 's/^[^=]*=//' || exit 1
+		;;
+	set)
+		ASSIGNMENT="${1:-}"
+		KEY="${ASSIGNMENT%%=*}"
+		TMP_STATE="$STATE.tmp"
+		if [ -f "$STATE" ]; then
+			grep -F -v "$KEY=" "$STATE" > "$TMP_STATE" || true
+		else
+			: > "$TMP_STATE"
+		fi
+		printf '%s\n' "$ASSIGNMENT" >> "$TMP_STATE"
+		mv "$TMP_STATE" "$STATE"
+		;;
+	delete)
+		KEY="${1:-}"
+		TMP_STATE="$STATE.tmp"
+		if [ -f "$STATE" ]; then
+			grep -F -v "$KEY=" "$STATE" > "$TMP_STATE" || true
+			grep -F -v "$KEY." "$STATE" >> "$TMP_STATE" || true
+			mv "$TMP_STATE" "$STATE"
+		fi
+		;;
+	commit) exit 0 ;;
+	*) exit 1 ;;
+esac
+EOF
 cat > "$OVERRIDE_TEST_DIR/bin/jsonfilter" <<'EOF'
 #!/usr/bin/env node
 const fs = require('fs');
@@ -289,19 +323,49 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 if (data[key] === undefined) process.exit(1);
 console.log(typeof data[key] === 'string' ? data[key] : JSON.stringify(data[key]));
 EOF
-chmod 755 "$OVERRIDE_TEST_DIR/bin/jsonfilter"
-OVERRIDE_SAVE="$(PATH="$OVERRIDE_TEST_DIR/bin:$PATH" CONFIG_PATH="$OVERRIDE_TEST_DIR/config.yaml" WORKING_DIR="$OVERRIDE_TEST_DIR" TMP_ROOT="$OVERRIDE_TEST_DIR" sh -c '
+cat > "$OVERRIDE_TEST_DIR/bin/oxidns" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod 755 "$OVERRIDE_TEST_DIR/bin/uci" "$OVERRIDE_TEST_DIR/bin/jsonfilter" "$OVERRIDE_TEST_DIR/bin/oxidns"
+override_call() {
+	(
+		export PATH="$OVERRIDE_TEST_DIR/bin:$PATH"
+		export FAKE_UCI_STATE="$OVERRIDE_TEST_DIR/uci-state"
+		export OXIDNS_BIN="$OVERRIDE_TEST_DIR/bin/oxidns"
+		export RENDER_CONFIG="$PWD/root/usr/share/oxidns/render-runtime-config.sh"
+		export RUNTIME_CONFIG_PATH="$OVERRIDE_TEST_DIR/runtime.yaml"
+		export CONFIG_PATH="$OVERRIDE_TEST_DIR/config.yaml"
+		export WORKING_DIR="$OVERRIDE_TEST_DIR"
+		export TMP_ROOT="$OVERRIDE_TEST_DIR"
+		export UCI_CONFIG_FILE="$OVERRIDE_TEST_DIR/uci-state"
+		"$@"
+	)
+}
+OVERRIDE_READ="$(override_call sh -c '
 	load_settings() { :; }
-	validate_config_file() { return 0; }
+	. "$1"
+	. "$2"
+	. "$3"
+	emit_config_override_read
+' sh "$LIB_DIR/json.sh" "$LIB_DIR/fs.sh" "$LIB_DIR/config-override.sh")"
+printf '%s\n' "$OVERRIDE_READ" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (!v.ok || v.log.level !== "info" || v.api.http.listen !== ":9199" || v.api.http.auth.password !== "" || v.api_auth_password_set !== true || JSON.stringify(v).includes("secret-password")) process.exit(1);'
+OVERRIDE_SAVE="$(override_call sh -c '
+	load_settings() { :; }
 	. "$1"
 	. "$2"
 	. "$3"
 	printf "%s" "$4" | emit_config_override_save
 ' sh "$LIB_DIR/json.sh" "$LIB_DIR/fs.sh" "$LIB_DIR/config-override.sh" \
-	'{"log":"{\"level\":\"debug\",\"rotation\":{\"type\":\"daily\",\"max_files\":7}}","api":"{\"http\":{\"listen\":\"0.0.0.0:9199\",\"auth\":{\"type\":\"basic\",\"username\":\"admin\",\"password\":\"\"}}}","base_mtime":"","restart":"false"}')"
-printf '%s\n' "$OVERRIDE_SAVE" | json_ok "v.ok === true"
-yq -e '.runtime.worker_threads == 4 and .plugins[0].tag == "main" and .log.level == "debug" and .log.rotation.type == "daily" and .log.rotation.max_files == 7 and .api.http.listen == "0.0.0.0:9199" and .api.http.auth.password == "secret-password"' "$OVERRIDE_TEST_DIR/config.yaml" >/dev/null
-grep -q '# plugins comment' "$OVERRIDE_TEST_DIR/config.yaml"
+	'{"log":"{\"level\":\"debug\",\"rotation\":{\"type\":\"daily\",\"max_files\":7}}","api":"{\"http\":{\"listen\":\"0.0.0.0:9199\",\"auth\":{\"type\":\"basic\",\"username\":\"admin\",\"password\":\"\"},\"cors\":{\"allowed_origins\":[\"http://a.example\",\"http://b.example\"]}}}","base_mtime":"","restart":"false"}')"
+printf '%s\n' "$OVERRIDE_SAVE" | json_ok "v.ok === true && v.path.endsWith('/runtime.yaml')"
+grep -Fqx 'oxidns.override.log_level=debug' "$OVERRIDE_TEST_DIR/uci-state"
+grep -Fqx 'oxidns.override.log_rotation_max_files=7' "$OVERRIDE_TEST_DIR/uci-state"
+grep -Fqx 'oxidns.override.api_http_auth_password=secret-password' "$OVERRIDE_TEST_DIR/uci-state"
+grep -Fqx 'oxidns.override.api_http_cors_allowed_origins=http://a.example,http://b.example' "$OVERRIDE_TEST_DIR/uci-state"
+yq -e '.runtime.worker_threads == 4 and .plugins[0].tag == "main" and .log.level == "debug" and .log.rotation.type == "daily" and .log.rotation.max_files == 7 and .api.http.listen == "0.0.0.0:9199" and .api.http.auth.password == "secret-password" and (.api.http.cors.allowed_origins | length) == 2' "$OVERRIDE_TEST_DIR/runtime.yaml" >/dev/null
+grep -q '# plugins comment' "$OVERRIDE_TEST_DIR/runtime.yaml"
+yq -e '.log.level == "info" and .api.http == "127.0.0.1:9088"' "$OVERRIDE_TEST_DIR/config.yaml" >/dev/null
 rm -rf "$OVERRIDE_TEST_DIR"
 
 INIT_STUB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-init-stub.XXXXXX")"
@@ -323,6 +387,13 @@ printf '%s\n' \
 	'WEBUI_DIR="'"$INIT_STUB_DIR"'/share/webui"' \
 	'start_service' > "$INIT_STUB_DIR/drive.sh"
 INIT_STUB_ARGS="$INIT_STUB_DIR/procd-args"
+cat > "$INIT_STUB_DIR/render-config" <<EOF
+#!/bin/sh
+cp "$INIT_STUB_DIR/config.yaml" "\$RUNTIME_CONFIG_PATH"
+EOF
+chmod 755 "$INIT_STUB_DIR/render-config"
+export OXIDNS_RENDER_CONFIG="$INIT_STUB_DIR/render-config"
+export OXIDNS_RUNTIME_CONFIG_PATH="$INIT_STUB_DIR/runtime.yaml"
 init_log_destination_args() {
 	: > "$INIT_STUB_ARGS"
 	FAKE_UCI_VALUE="$1" /bin/sh "$INIT_STUB_DIR/drive.sh"

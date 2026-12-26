@@ -201,6 +201,13 @@ case "$test_mode" in
 esac
 EOF
 
+cat > "$SERVICE_TEST_DIR/render-config" <<'EOF'
+#!/bin/sh
+: > "$RUNTIME_CONFIG_PATH"
+EOF
+chmod 755 "$SERVICE_TEST_DIR/render-config"
+export OXIDNS_RENDER_CONFIG="$SERVICE_TEST_DIR/render-config"
+export OXIDNS_RUNTIME_CONFIG_PATH="$SERVICE_TEST_DIR/runtime.yaml"
 export PATH="$SERVICE_TEST_DIR/bin:$PATH"
 reset_service_case() {
 	SERVICE_TEST_CASE="$1"

@@ -1,14 +1,37 @@
-# rpcd library: targeted overrides of the global log/api YAML sections.
-# Sourced by luci.oxidns; never executed directly. Other top-level sections
-# (runtime, network, include, plugins) are left untouched by design.
+# rpcd library: UCI-backed overrides of the global log/api YAML sections.
+# Sourced by luci.oxidns; never executed directly.
+# Overrides live in UCI section oxidns.override; /usr/share/oxidns/
+# render-runtime-config.sh applies them to the base config to produce the
+# runtime config at /var/oxidns/config.yaml. Other top-level sections
+# (runtime, network, include, plugins) are never modified.
 # Cross-module globals (the only allowed implicit contract):
 #   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
 #   download:      DOWNLOAD_ERROR DOWNLOAD_RC
 #   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
 #   core ops:      CORE_TMP_DIR UPLOAD_PATH
 
+uci_override_value() {
+	local EXPR FILE
+	EXPR="$1"
+	FILE="$2"
+	yq -r "$EXPR // \"\"" "$FILE"
+}
+
+uci_override_set() {
+	local KEY EXPR FILE VALUE
+	KEY="$1"
+	EXPR="$2"
+	FILE="$3"
+	VALUE="$(uci_override_value "$EXPR" "$FILE")"
+	if [ -n "$VALUE" ]; then
+		uci -q set "oxidns.override.$KEY=$VALUE"
+	else
+		uci -q delete "oxidns.override.$KEY" >/dev/null 2>&1 || true
+	fi
+}
+
 emit_config_override_read() {
-	local OUTPUT MTIME
+	local MTIME EFFECTIVE_PATH
 	load_settings
 	if [ ! -r "$CONFIG_PATH" ]; then
 		printf '{"ok":false,"code":"config_not_found","message":"configuration file not found","path":'
@@ -20,9 +43,17 @@ emit_config_override_read() {
 		json_error "yq_unavailable" "yq command not found"
 		return 1
 	fi
-	MTIME="$(stat_mtime "$CONFIG_PATH")"
+	EFFECTIVE_PATH="$CONFIG_PATH"
+	if [ -x "$RENDER_CONFIG" ]; then
+		if ! "$RENDER_CONFIG" >/dev/null 2>&1; then
+			json_error "runtime_render_failed" "failed to render runtime config"
+			return 1
+		fi
+		EFFECTIVE_PATH="${RUNTIME_CONFIG_PATH:-/var/oxidns/config.yaml}"
+	fi
+	MTIME="$(stat_mtime "$UCI_CONFIG_FILE")"
 	# Never echo the API basic-auth password to the UI; report whether one is set.
-	CONFIG_PATH="$CONFIG_PATH" MTIME="$MTIME" \
+	CONFIG_PATH="$EFFECTIVE_PATH" MTIME="$MTIME" \
 		yq -o=json '
 			{
 				"ok": true,
@@ -32,12 +63,13 @@ emit_config_override_read() {
 				"api_auth_password_set": ((.api.http.auth.password // "") != ""),
 				"api": (if (.api.http.auth.password // "") != "" then .api | .http.auth.password = "" else (.api // {}) end)
 			}
-		' "$CONFIG_PATH"
+		' "$EFFECTIVE_PATH"
 }
 
 emit_config_override_save() {
-	local INPUT LOG_JSON API_JSON BASE_MTIME RESTART TMP_FILE OUTPUT
-	local OVERRIDE_FILE ORIG_FILE OVERRIDE_RC RESTART_STATUS MESSAGE INIT SERVICE_OUT MSG
+	local INPUT LOG_JSON API_JSON BASE_MTIME RESTART OUTPUT
+	local OVERRIDE_FILE PREVIEW_FILE OLD_USER OLD_PASS OLD_PASS_VALUE OLD_KEYS KEY
+	local RESTART_STATUS MESSAGE INIT SERVICE_OUT MSG
 	load_settings
 	INPUT="$(cat)"
 	LOG_JSON="$(input_value log "$INPUT")"
@@ -55,8 +87,8 @@ emit_config_override_save() {
 		printf '}\n'
 		return 1
 	fi
-	if [ -n "$BASE_MTIME" ] && [ "$BASE_MTIME" != "$(stat_mtime "$CONFIG_PATH")" ]; then
-		json_error "config_conflict" "configuration file changed since it was loaded"
+	if [ -n "$BASE_MTIME" ] && [ "$BASE_MTIME" != "$(stat_mtime "$UCI_CONFIG_FILE")" ]; then
+		json_error "config_conflict" "override configuration changed since it was loaded"
 		return 1
 	fi
 
@@ -70,47 +102,74 @@ emit_config_override_save() {
 		return 1
 	fi
 
-	TMP_FILE="$(mktemp "$TMP_ROOT/oxidns-config.XXXXXX")"
-	ORIG_FILE="$(mktemp "$TMP_ROOT/oxidns-config-orig.XXXXXX")"
-	cp "$CONFIG_PATH" "$TMP_FILE"
-	cp "$CONFIG_PATH" "$ORIG_FILE"
-	OVERRIDE_FILE_PATH="$OVERRIDE_FILE" \
-		yq -i 'del(.log, .api) | .log = (load(strenv(OVERRIDE_FILE_PATH)) | .log) | .api = (load(strenv(OVERRIDE_FILE_PATH)) | .api)' "$TMP_FILE"
-	OVERRIDE_RC="$?"
-	rm -f "$OVERRIDE_FILE"
-	if [ "$OVERRIDE_RC" -ne 0 ]; then
-		rm -f "$TMP_FILE" "$ORIG_FILE"
-		json_error "invalid_override" "failed to apply log and api overrides"
-		return 1
-	fi
 	# The UI never receives the stored API password. Keep it when the username
 	# is unchanged and the password field was left blank.
-	ORIG_FILE_PATH="$ORIG_FILE" \
-		yq -i '
-			(load(strenv(ORIG_FILE_PATH))) as $orig |
-			if (.api.http.auth.password // "") == "" and
-				($orig.api.http.auth.password // "") != "" and
-				(.api.http.auth.username // "") == ($orig.api.http.auth.username // "")
-			then .api.http.auth.password = $orig.api.http.auth.password
-			else . end
-		' "$TMP_FILE" || {
-		rm -f "$TMP_FILE" "$ORIG_FILE"
-		json_error "invalid_override" "failed to preserve API password"
-		return 1
-	}
-	rm -f "$ORIG_FILE"
+	OLD_USER="$(uci -q get oxidns.override.api_http_auth_username 2>/dev/null || true)"
+	OLD_PASS="$(uci -q get oxidns.override.api_http_auth_password 2>/dev/null || true)"
+	if [ -n "$OLD_PASS" ] &&
+		[ "$(uci_override_value '.api.http.auth.password' "$OVERRIDE_FILE")" = "" ] &&
+		[ "$(uci_override_value '.api.http.auth.username' "$OVERRIDE_FILE")" = "$OLD_USER" ]; then
+		OLD_PASS_VALUE="$OLD_PASS" yq -i '.api.http.auth.password = strenv(OLD_PASS_VALUE)' "$OVERRIDE_FILE"
+	fi
 
-	if ! OUTPUT="$(validate_config_file "$TMP_FILE")"; then
-		rm -f "$TMP_FILE"
-		json_error "config_invalid" "$OUTPUT"
+	# Validate the exact runtime config that would be produced before touching UCI.
+	PREVIEW_FILE="$(mktemp "$TMP_ROOT/oxidns-runtime-preview.XXXXXX")"
+	if RUNTIME_CONFIG_PATH="$PREVIEW_FILE" "$RENDER_CONFIG" "$CONFIG_PATH" "$OVERRIDE_FILE" >/dev/null 2>&1; then
+		if OUTPUT="$("$OXIDNS_BIN" check -c "$PREVIEW_FILE" -d "$WORKING_DIR" 2>&1)"; then
+			rm -f "$PREVIEW_FILE"
+		else
+			rm -f "$PREVIEW_FILE" "$OVERRIDE_FILE"
+			json_error "config_invalid" "$OUTPUT"
+			return 1
+		fi
+	else
+		rm -f "$PREVIEW_FILE" "$OVERRIDE_FILE"
+		json_error "invalid_override" "failed to render runtime config"
 		return 1
 	fi
 
-	if [ -e "$CONFIG_PATH" ]; then
-		mkdir -p "$WORKING_DIR/config-backups"
-		cp "$CONFIG_PATH" "$WORKING_DIR/config-backups/config.yaml.$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
+	OLD_KEYS=""
+	for KEY in log_level log_file log_rotation_type log_rotation_max_files \
+		api_http_listen api_http_ssl_cert api_http_ssl_key api_http_ssl_client_ca \
+		api_http_ssl_require_client_cert api_http_auth_username api_http_auth_password \
+		api_http_cors_allowed_origins api_http_webui_root api_http_webui_index; do
+		OLD_KEYS="$OLD_KEYS $KEY=$(uci -q get "oxidns.override.$KEY" 2>/dev/null || true)
+"
+	done
+
+	uci -q delete oxidns.override >/dev/null 2>&1 || true
+	uci -q set oxidns.override=override
+	uci_override_set log_level '.log.level' "$OVERRIDE_FILE"
+	uci_override_set log_file '.log.file' "$OVERRIDE_FILE"
+	uci_override_set log_rotation_type '.log.rotation.type' "$OVERRIDE_FILE"
+	uci_override_set log_rotation_max_files '.log.rotation.max_files' "$OVERRIDE_FILE"
+	uci_override_set api_http_listen '.api.http.listen' "$OVERRIDE_FILE"
+	uci_override_set api_http_ssl_cert '.api.http.ssl.cert' "$OVERRIDE_FILE"
+	uci_override_set api_http_ssl_key '.api.http.ssl.key' "$OVERRIDE_FILE"
+	uci_override_set api_http_ssl_client_ca '.api.http.ssl.client_ca' "$OVERRIDE_FILE"
+	uci_override_set api_http_ssl_require_client_cert 'if .api.http.ssl.require_client_cert == true then "1" else "" end' "$OVERRIDE_FILE"
+	uci_override_set api_http_auth_username '.api.http.auth.username' "$OVERRIDE_FILE"
+	uci_override_set api_http_auth_password '.api.http.auth.password' "$OVERRIDE_FILE"
+	uci_override_set api_http_cors_allowed_origins '(.api.http.cors.allowed_origins // []) | join(",")' "$OVERRIDE_FILE"
+	uci_override_set api_http_webui_root '.api.http.webui.root' "$OVERRIDE_FILE"
+	uci_override_set api_http_webui_index '.api.http.webui.index' "$OVERRIDE_FILE"
+	rm -f "$OVERRIDE_FILE"
+
+	if ! uci -q commit oxidns || ! "$RENDER_CONFIG" >/dev/null 2>&1; then
+		# Restore the previous override section on failure.
+		uci -q delete oxidns.override >/dev/null 2>&1 || true
+		uci -q set oxidns.override=override
+		printf '%s' "$OLD_KEYS" | while IFS='=' read -r KEY VALUE; do
+			[ -n "$KEY" ] || continue
+			if [ -n "$VALUE" ]; then
+				uci -q set "oxidns.override.$KEY=$VALUE"
+			fi
+		done
+		uci -q commit oxidns || true
+		"$RENDER_CONFIG" >/dev/null 2>&1 || true
+		json_error "override_commit_failed" "failed to save or render override configuration"
+		return 1
 	fi
-	mv "$TMP_FILE" "$CONFIG_PATH"
 
 	RESTART_STATUS="not_requested"
 	MESSAGE="configuration saved"
@@ -135,9 +194,9 @@ emit_config_override_save() {
 	fi
 
 	printf '{"ok":true,"path":'
-	json_string "$CONFIG_PATH"
+	json_string "${RUNTIME_CONFIG_PATH:-/var/oxidns/config.yaml}"
 	printf ',"mtime":'
-	json_string "$(stat_mtime "$CONFIG_PATH")"
+	json_string "$(stat_mtime "$UCI_CONFIG_FILE")"
 	printf ',"restart":'
 	json_string "$RESTART_STATUS"
 	printf ',"message":'

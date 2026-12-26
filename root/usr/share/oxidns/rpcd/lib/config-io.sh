@@ -7,7 +7,7 @@
 #   core ops:      CORE_TMP_DIR UPLOAD_PATH
 
 validate_config_file() {
-	local FILE
+	local FILE RENDER_CONFIG RUNTIME_PREVIEW OUTPUT
 	FILE="$1"
 	load_settings
 	if [ ! -x "$OXIDNS_BIN" ]; then
@@ -15,6 +15,24 @@ validate_config_file() {
 		return 1
 	fi
 	mkdir -p "$WORKING_DIR"
+	RENDER_CONFIG="/usr/share/oxidns/render-runtime-config.sh"
+	if [ -x "$RENDER_CONFIG" ] && command -v yq >/dev/null 2>&1; then
+		# Validate what actually runs: base config + UCI overrides.
+		RUNTIME_PREVIEW="$(mktemp "$TMP_ROOT/oxidns-runtime-check.XXXXXX")"
+		if ! RUNTIME_CONFIG_PATH="$RUNTIME_PREVIEW" "$RENDER_CONFIG" "$FILE" >/dev/null 2>&1; then
+			rm -f "$RUNTIME_PREVIEW"
+			printf 'failed to render runtime config'
+			return 1
+		fi
+		if OUTPUT="$("$OXIDNS_BIN" check -c "$RUNTIME_PREVIEW" -d "$WORKING_DIR" 2>&1)"; then
+			rm -f "$RUNTIME_PREVIEW"
+			printf '%s' "$OUTPUT"
+			return 0
+		fi
+		rm -f "$RUNTIME_PREVIEW"
+		printf '%s' "$OUTPUT"
+		return 1
+	fi
 	"$OXIDNS_BIN" check -c "$FILE" -d "$WORKING_DIR" 2>&1
 }
 

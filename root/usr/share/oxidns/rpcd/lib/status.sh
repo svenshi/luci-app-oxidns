@@ -104,6 +104,8 @@ emit_status() {
 	json_string "$SERVICE_NAME"
 	printf ',"config_path":'
 	json_string "$CONFIG_PATH"
+	printf ',"runtime_config_path":'
+	json_string "$RUNTIME_CONFIG_PATH"
 	printf ',"working_dir":'
 	json_string "$WORKING_DIR"
 	printf ',"service_status":{"running":'

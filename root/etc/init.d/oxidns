@@ -8,6 +8,9 @@ PROG="/usr/bin/oxidns"
 WEBUI_DIR="/usr/share/oxidns/webui"
 DEFAULT_CONFIG_PATH="/etc/oxidns/config.yaml"
 DEFAULT_WORKING_DIR="/var/lib/oxidns"
+RUNTIME_CONFIG_PATH="${OXIDNS_RUNTIME_CONFIG_PATH:-/var/oxidns/config.yaml}"
+RENDER_CONFIG="${OXIDNS_RENDER_CONFIG:-/usr/share/oxidns/render-runtime-config.sh}"
+export RUNTIME_CONFIG_PATH RENDER_CONFIG
 
 load_oxidns_settings() {
 	config_load oxidns
@@ -79,6 +82,11 @@ start_service() {
 	fi
 
 	mkdir -p "$WORKING_DIR" || return 1
+	if ! "$RENDER_CONFIG"; then
+		echo "could not render runtime config: $RUNTIME_CONFIG_PATH" >&2
+		return 1
+	fi
+	CONFIG_PATH="$RUNTIME_CONFIG_PATH"
 	if ! prepare_webui_upgrade_path; then
 		echo "could not link OxiDNS WebUI upgrade path: $WORKING_DIR/webui" >&2
 	fi

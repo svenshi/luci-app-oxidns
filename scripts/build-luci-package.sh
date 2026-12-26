@@ -172,6 +172,9 @@ fi
 if [ -f "$DATA_DIR/etc/init.d/oxidns" ]; then
 	chmod 755 "$DATA_DIR/etc/init.d/oxidns"
 fi
+if [ -f "$DATA_DIR/usr/share/oxidns/render-runtime-config.sh" ]; then
+	chmod 755 "$DATA_DIR/usr/share/oxidns/render-runtime-config.sh"
+fi
 write_rpcd_restart_script "$CONTROL_DIR/postinst"
 write_rpcd_restart_script "$CONTROL_DIR/postrm"
 

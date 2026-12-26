@@ -6,10 +6,14 @@ set -eu
 # consumes them, so they must be initialized before any lib is sourced.
 UCI_PACKAGE="oxidns"
 UCI_SECTION="main"
+UCI_CONFIG_FILE="${OXIDNS_UCI_CONFIG:-/etc/config/oxidns}"
 OXIDNS_BIN="/usr/bin/oxidns"
 WEBUI_DIR="/usr/share/oxidns/webui"
 TARGETS_FILE="${OXIDNS_TARGETS_FILE:-/usr/share/oxidns/targets.json}"
 DEFAULT_CONFIG_PATH="/etc/oxidns/config.yaml"
+RUNTIME_CONFIG_PATH="${OXIDNS_RUNTIME_CONFIG_PATH:-/var/oxidns/config.yaml}"
+RENDER_CONFIG="${OXIDNS_RENDER_CONFIG:-/usr/share/oxidns/render-runtime-config.sh}"
+export RUNTIME_CONFIG_PATH RENDER_CONFIG
 DEFAULT_WORKING_DIR="/var/lib/oxidns"
 DEFAULT_SERVICE_NAME="oxidns"
 DEFAULT_CORE_REPOSITORY="svenshi/oxidns"
