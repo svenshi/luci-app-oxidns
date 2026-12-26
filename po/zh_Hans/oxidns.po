@@ -241,8 +241,8 @@ msgstr "覆写"
 msgid "Override saved."
 msgstr "覆写已保存。"
 
-msgid "Override the global log and api sections without touching other configuration sections."
-msgstr "覆写全局配置的 log 与 api 段，不影响其它配置项。"
+msgid "Override the global runtime, log and api sections without touching other configuration sections."
+msgstr "覆写全局配置的 runtime、log 与 api 段，不影响其它配置项。"
 
 msgid "Overview"
 msgstr "概览"
@@ -333,6 +333,9 @@ msgstr "最大保留文件数必须为非负整数。"
 
 msgid "Running"
 msgstr "运行中"
+
+msgid "Runtime"
+msgstr "运行时"
 
 msgid "Save"
 msgstr "保存"
@@ -462,6 +465,12 @@ msgstr "正在等待命令输出..."
 
 msgid "WebUI root"
 msgstr "WebUI 根目录"
+
+msgid "Worker threads"
+msgstr "工作线程数"
+
+msgid "Worker threads must be a positive integer."
+msgstr "工作线程数必须为正整数。"
 
 msgid "Working directory"
 msgstr "工作目录"

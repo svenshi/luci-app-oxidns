@@ -59,6 +59,7 @@ emit_config_override_read() {
 				"ok": true,
 				"path": strenv(CONFIG_PATH),
 				"mtime": strenv(MTIME),
+				"runtime": (.runtime // {}),
 				"log": (.log // {}),
 				"api_auth_password_set": ((.api.http.auth.password // "") != ""),
 				"api": (if (.api.http.auth.password // "") != "" then .api | .http.auth.password = "" else (.api // {}) end)
@@ -67,11 +68,12 @@ emit_config_override_read() {
 }
 
 emit_config_override_save() {
-	local INPUT LOG_JSON API_JSON BASE_MTIME RESTART OUTPUT
+	local INPUT RUNTIME_JSON LOG_JSON API_JSON BASE_MTIME RESTART OUTPUT
 	local OVERRIDE_FILE PREVIEW_FILE OLD_USER OLD_PASS OLD_PASS_VALUE OLD_KEYS KEY
 	local RESTART_STATUS MESSAGE INIT SERVICE_OUT MSG
 	load_settings
 	INPUT="$(cat)"
+	RUNTIME_JSON="$(input_value runtime "$INPUT")"
 	LOG_JSON="$(input_value log "$INPUT")"
 	API_JSON="$(input_value api "$INPUT")"
 	BASE_MTIME="$(input_value base_mtime "$INPUT")"
@@ -92,13 +94,14 @@ emit_config_override_save() {
 		return 1
 	fi
 
+	[ -n "$RUNTIME_JSON" ] || RUNTIME_JSON='{}'
 	[ -n "$LOG_JSON" ] || LOG_JSON='{}'
 	[ -n "$API_JSON" ] || API_JSON='{}'
 	OVERRIDE_FILE="$(mktemp "$TMP_ROOT/oxidns-override.XXXXXX")"
-	printf '{"log":%s,"api":%s}\n' "$LOG_JSON" "$API_JSON" > "$OVERRIDE_FILE"
-	if ! yq -e '(.log | tag == "!!map") and (.api | tag == "!!map")' "$OVERRIDE_FILE" >/dev/null 2>&1; then
+	printf '{"runtime":%s,"log":%s,"api":%s}\n' "$RUNTIME_JSON" "$LOG_JSON" "$API_JSON" > "$OVERRIDE_FILE"
+	if ! yq -e '(.runtime | tag == "!!map") and (.log | tag == "!!map") and (.api | tag == "!!map")' "$OVERRIDE_FILE" >/dev/null 2>&1; then
 		rm -f "$OVERRIDE_FILE"
-		json_error "invalid_override" "log and api overrides must be JSON objects"
+		json_error "invalid_override" "runtime, log and api overrides must be JSON objects"
 		return 1
 	fi
 
@@ -129,7 +132,7 @@ emit_config_override_save() {
 	fi
 
 	OLD_KEYS=""
-	for KEY in log_level log_file log_rotation_type log_rotation_max_files \
+	for KEY in runtime_worker_threads log_level log_file log_rotation_type log_rotation_max_files \
 		api_http_listen api_http_ssl_cert api_http_ssl_key api_http_ssl_client_ca \
 		api_http_ssl_require_client_cert api_http_auth_username api_http_auth_password \
 		api_http_cors_allowed_origins api_http_webui_root api_http_webui_index; do
@@ -139,6 +142,7 @@ emit_config_override_save() {
 
 	uci -q delete oxidns.override >/dev/null 2>&1 || true
 	uci -q set oxidns.override=override
+	uci_override_set runtime_worker_threads '.runtime.worker_threads' "$OVERRIDE_FILE"
 	uci_override_set log_level '.log.level' "$OVERRIDE_FILE"
 	uci_override_set log_file '.log.file' "$OVERRIDE_FILE"
 	uci_override_set log_rotation_type '.log.rotation.type' "$OVERRIDE_FILE"

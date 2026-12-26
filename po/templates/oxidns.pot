@@ -239,7 +239,7 @@ msgstr ""
 msgid "Override saved."
 msgstr ""
 
-msgid "Override the global log and api sections without touching other configuration sections."
+msgid "Override the global runtime, log and api sections without touching other configuration sections."
 msgstr ""
 
 msgid "Overview"
@@ -327,6 +327,9 @@ msgid "Rotation max files must be a non-negative integer."
 msgstr ""
 
 msgid "Running"
+msgstr ""
+
+msgid "Runtime"
 msgstr ""
 
 msgid "Save"
@@ -456,6 +459,12 @@ msgid "Waiting for command output..."
 msgstr ""
 
 msgid "WebUI root"
+msgstr ""
+
+msgid "Worker threads"
+msgstr ""
+
+msgid "Worker threads must be a positive integer."
 msgstr ""
 
 msgid "Working directory"

@@ -270,6 +270,7 @@ EOF
 cat > "$OVERRIDE_TEST_DIR/uci-state" <<EOF
 oxidns.main.config_path=$OVERRIDE_TEST_DIR/config.yaml
 oxidns.override=override
+oxidns.override.runtime_worker_threads=2
 oxidns.override.log_level=info
 oxidns.override.api_http_listen=:9199
 oxidns.override.api_http_auth_username=admin
@@ -349,7 +350,7 @@ OVERRIDE_READ="$(override_call sh -c '
 	. "$3"
 	emit_config_override_read
 ' sh "$LIB_DIR/json.sh" "$LIB_DIR/fs.sh" "$LIB_DIR/config-override.sh")"
-printf '%s\n' "$OVERRIDE_READ" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (!v.ok || v.log.level !== "info" || v.api.http.listen !== ":9199" || v.api.http.auth.password !== "" || v.api_auth_password_set !== true || JSON.stringify(v).includes("secret-password")) process.exit(1);'
+printf '%s\n' "$OVERRIDE_READ" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (!v.ok || v.runtime.worker_threads !== 2 || v.log.level !== "info" || v.api.http.listen !== ":9199" || v.api.http.auth.password !== "" || v.api_auth_password_set !== true || JSON.stringify(v).includes("secret-password")) process.exit(1);'
 OVERRIDE_SAVE="$(override_call sh -c '
 	load_settings() { :; }
 	. "$1"
@@ -357,8 +358,9 @@ OVERRIDE_SAVE="$(override_call sh -c '
 	. "$3"
 	printf "%s" "$4" | emit_config_override_save
 ' sh "$LIB_DIR/json.sh" "$LIB_DIR/fs.sh" "$LIB_DIR/config-override.sh" \
-	'{"log":"{\"level\":\"debug\",\"rotation\":{\"type\":\"daily\",\"max_files\":7}}","api":"{\"http\":{\"listen\":\"0.0.0.0:9199\",\"auth\":{\"type\":\"basic\",\"username\":\"admin\",\"password\":\"\"},\"cors\":{\"allowed_origins\":[\"http://a.example\",\"http://b.example\"]}}}","base_mtime":"","restart":"false"}')"
+	'{"runtime":"{\"worker_threads\":4}","log":"{\"level\":\"debug\",\"rotation\":{\"type\":\"daily\",\"max_files\":7}}","api":"{\"http\":{\"listen\":\"0.0.0.0:9199\",\"auth\":{\"type\":\"basic\",\"username\":\"admin\",\"password\":\"\"},\"cors\":{\"allowed_origins\":[\"http://a.example\",\"http://b.example\"]}}}","base_mtime":"","restart":"false"}')"
 printf '%s\n' "$OVERRIDE_SAVE" | json_ok "v.ok === true && v.path.endsWith('/runtime.yaml')"
+grep -Fqx 'oxidns.override.runtime_worker_threads=4' "$OVERRIDE_TEST_DIR/uci-state"
 grep -Fqx 'oxidns.override.log_level=debug' "$OVERRIDE_TEST_DIR/uci-state"
 grep -Fqx 'oxidns.override.log_rotation_max_files=7' "$OVERRIDE_TEST_DIR/uci-state"
 grep -Fqx 'oxidns.override.api_http_auth_password=secret-password' "$OVERRIDE_TEST_DIR/uci-state"

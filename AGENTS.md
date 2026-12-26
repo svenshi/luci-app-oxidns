@@ -26,7 +26,7 @@ This repository does not contain the OxiDNS Rust core source code, and it does n
 - The configuration page is a full YAML editor. It may edit any part of the OxiDNS config, including plugin configuration, but must validate through the rpcd backend before saving.
 - GitHub tokens and other secrets must not be echoed to UI, logs, or RPC error messages.
 - Syslog tag contract for the Logs page: core logs are `oxidns[pid]:` (the core's stdout forwarded by procd); LuCI app logs are `luci-app-oxidns` (optionally with `[pid]`). `core_progress_log` writes a separate temporary progress file exposed via the `core_progress` RPC and is not part of either syslog channel.
-- Config override contract: global `log`/`api` overrides are stored in UCI section `oxidns.override`; `root/usr/share/oxidns/render-runtime-config.sh` applies them to the base config (`oxidns.main.config_path`) with `yq` at service startup and renders `/var/oxidns/config.yaml`, which is what `oxidns start -c` and `oxidns check -c` use.
+- Config override contract: global `runtime`/`log`/`api` overrides are stored in UCI section `oxidns.override`; `root/usr/share/oxidns/render-runtime-config.sh` applies them to the base config (`oxidns.main.config_path`) with `yq` at service startup and renders `/var/oxidns/config.yaml`, which is what `oxidns start -c` and `oxidns check -c` use.
 - Development must consider both OpenWrt LuCI package environments: `opkg` / `ipk` on older releases and `apk` / `apk` packages on newer releases. LuCI app package build, install, upgrade, removal, validation, and LuCI Software upload behavior should remain compatible with both unless a change explicitly scopes one environment out.
 
 ## Key Paths

@@ -66,7 +66,7 @@ case "${1:-}" in
 		printf '"config_validate":{"content":"string"},'
 		printf '"config_save":{"content":"string","base_mtime":"string","restart":"boolean"},'
 		printf '"config_override_read":{},'
-		printf '"config_override_save":{"log":"string","api":"string","base_mtime":"string","restart":"boolean"},'
+		printf '"config_override_save":{"runtime":"string","log":"string","api":"string","base_mtime":"string","restart":"boolean"},'
 		printf '"settings_read":{},'
 		printf '"settings_save":{"core_repository":"string","core_bundle":"string","config_path":"string","working_dir":"string","download_proxy":"string","github_token":"string","clear_download_proxy":"boolean","clear_github_token":"boolean","log_syslog":"string"},'
 		printf '"logs_recent":{"limit":"number","channel":"string"}'

@@ -51,6 +51,7 @@ if [ -z "$OVERRIDE_FILE" ]; then
 	uci_get_override() {
 		uci -q get "oxidns.override.$1" 2>/dev/null || true
 	}
+	V_WORKER_THREADS="$(uci_get_override runtime_worker_threads)"
 	V_LOG_LEVEL="$(uci_get_override log_level)"
 	V_LOG_FILE="$(uci_get_override log_file)"
 	V_ROT_TYPE="$(uci_get_override log_rotation_type)"
@@ -66,6 +67,7 @@ if [ -z "$OVERRIDE_FILE" ]; then
 	V_WEBUI_ROOT="$(uci_get_override api_http_webui_root)"
 	V_WEBUI_INDEX="$(uci_get_override api_http_webui_index)"
 
+	V_WORKER_THREADS="$V_WORKER_THREADS" \
 	V_LOG_LEVEL="$V_LOG_LEVEL" V_LOG_FILE="$V_LOG_FILE" \
 	V_ROT_TYPE="$V_ROT_TYPE" V_ROT_MAX="$V_ROT_MAX" \
 	V_LISTEN="$V_LISTEN" V_SSL_CERT="$V_SSL_CERT" V_SSL_KEY="$V_SSL_KEY" \
@@ -74,6 +76,9 @@ if [ -z "$OVERRIDE_FILE" ]; then
 	V_CORS="$V_CORS" V_WEBUI_ROOT="$V_WEBUI_ROOT" V_WEBUI_INDEX="$V_WEBUI_INDEX" \
 		yq -i '
 			del(.log, .api)
+			| (if strenv(V_WORKER_THREADS) == "" then .
+				else .runtime.worker_threads = (strenv(V_WORKER_THREADS) | tonumber)
+				end)
 			| .log.level = strenv(V_LOG_LEVEL)
 			| (if strenv(V_LOG_FILE) == "" then . else .log.file = strenv(V_LOG_FILE) end)
 			| (if strenv(V_ROT_TYPE) == "" or strenv(V_ROT_TYPE) == "never" then .
@@ -110,7 +115,13 @@ if [ -z "$OVERRIDE_FILE" ]; then
 		' "$TMP_FILE"
 	else
 		OVERRIDE_FILE_PATH="$OVERRIDE_FILE" \
-			yq -i 'del(.log, .api) | .log = (load(strenv(OVERRIDE_FILE_PATH)) | .log) | .api = (load(strenv(OVERRIDE_FILE_PATH)) | .api)' "$TMP_FILE"
+			yq -i '
+				(load(strenv(OVERRIDE_FILE_PATH))) as $override |
+				del(.log, .api)
+				| .log = ($override.log)
+				| .api = ($override.api)
+				| (if ($override.runtime.worker_threads // null) == null then . else .runtime.worker_threads = $override.runtime.worker_threads end)
+			' "$TMP_FILE"
 fi
 
 mv "$TMP_FILE" "$RUNTIME_PATH"

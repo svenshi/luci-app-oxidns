@@ -73,6 +73,15 @@ function setStatus(message, danger) {
 	node.className = danger ? 'alert-message error' : 'alert-message info';
 }
 
+function buildRuntime() {
+	var threads = field('oxidns-override-runtime-worker-threads').trim();
+	if (!threads)
+		return { value: {} };
+	if (!/^[1-9][0-9]*$/.test(threads))
+		return { error: _('Worker threads must be a positive integer.') };
+	return { value: { worker_threads: parseInt(threads, 10) } };
+}
+
 function buildLog() {
 	var log = {};
 	var level = field('oxidns-override-log-level');
@@ -177,6 +186,11 @@ function runOverrideCall(label, args, onSuccess) {
 }
 
 function validateOverride() {
+	var runtime = buildRuntime();
+	if (runtime.error) {
+		setStatus(runtime.error, true);
+		return;
+	}
 	var log = buildLog();
 	if (log.error) {
 		setStatus(log.error, true);
@@ -193,6 +207,7 @@ function validateOverride() {
 	]);
 
 	var payload = JSON.stringify({
+		runtime: runtime.value,
 		log: log.value,
 		api: api.value,
 		base_mtime: overrideState.mtime
@@ -211,6 +226,11 @@ function validateOverride() {
 }
 
 function saveOverride(restart) {
+	var runtime = buildRuntime();
+	if (runtime.error) {
+		setStatus(runtime.error, true);
+		return;
+	}
 	var log = buildLog();
 	if (log.error) {
 		setStatus(log.error, true);
@@ -223,6 +243,7 @@ function saveOverride(restart) {
 	}
 
 	return runOverrideCall(restart ? _('Saving and restarting service...') : _('Saving configuration...'), [
+		JSON.stringify(runtime.value),
 		JSON.stringify(log.value),
 		JSON.stringify(api.value),
 		overrideState.mtime,
@@ -263,6 +284,7 @@ return view.extend({
 	render: function(data) {
 		overrideState = data && data.override ? data.override : {};
 		var statusState = data && data.status ? data.status : {};
+		var runtime = overrideState.runtime || {};
 		var log = overrideState.log || {};
 		var api = overrideState.api || {};
 		var http = api.http || {};
@@ -282,7 +304,7 @@ return view.extend({
 			return E('div', { 'class': 'cbi-map' }, [
 				E('h2', {}, _('OxiDNS Override')),
 				E('div', { 'class': 'cbi-map-descr' },
-					_('Override the global log and api sections without touching other configuration sections.')),
+					_('Override the global runtime, log and api sections without touching other configuration sections.')),
 				E('div', { 'class': 'cbi-section' }, [
 					E('div', { 'class': 'alert-message warning', 'style': 'margin: 1em 0;' },
 						_('Install the OxiDNS core before editing the configuration.')),
@@ -297,7 +319,7 @@ return view.extend({
 		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('OxiDNS Override')),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('Override the global log and api sections without touching other configuration sections.')),
+				_('Override the global runtime, log and api sections without touching other configuration sections.')),
 			E('div', { 'class': 'cbi-section' }, [
 				E('div', { 'class': 'table cbi-section-table' }, [
 					row(_('Path'), overrideState.path || '-')
@@ -306,6 +328,10 @@ return view.extend({
 					'class': 'alert-message warning',
 					'style': 'margin: 1em 0;'
 				}, configMessage) : '',
+				E('h3', {}, _('Runtime')),
+				E('div', { 'class': 'table cbi-section-table' }, [
+					row(_('Worker threads'), textInput('oxidns-override-runtime-worker-threads', runtime.worker_threads != null ? runtime.worker_threads : ''))
+				]),
 				E('h3', {}, _('Log')),
 				E('div', { 'class': 'table cbi-section-table' }, [
 					row(_('Log level'), selectInput('oxidns-override-log-level', [
