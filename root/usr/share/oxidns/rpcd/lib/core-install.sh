@@ -8,52 +8,26 @@
 #   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
 #   core ops:      CORE_TMP_DIR UPLOAD_PATH
 
+# Rewrite the OpenWrt-specific listen/root values with yq so YAML parsing,
+# comments and unrelated keys are handled structurally. Preserves the previous
+# contract: returns 42 when the source has no uncommented api.http.listen /
+# api.http.webui.root pair (callers map that to default_config_unsupported).
 write_openwrt_default_config() {
-	local SOURCE_FILE OUT_FILE DEFAULT_LISTEN
+	local SOURCE_FILE OUT_FILE DEFAULT_LISTEN WEBUI_VALUE
 	SOURCE_FILE="$1"
 	OUT_FILE="$2"
+	if ! command -v yq >/dev/null 2>&1; then
+		printf 'yq is required to adapt config.yaml for OpenWrt defaults\n' >&2
+		return 1
+	fi
 	DEFAULT_LISTEN="$(default_api_listen)"
-	awk -v default_listen="$DEFAULT_LISTEN" '
-		BEGIN {
-			top = "";
-			second = "";
-			third = "";
-			listen_done = 0;
-			root_done = 0;
-		}
-		/^[^[:space:]#][^:]*:/ {
-			top = $0;
-			sub(/:.*/, "", top);
-			second = "";
-			third = "";
-		}
-		top == "api" && /^[[:space:]][[:space:]]http:[[:space:]]*$/ {
-			second = "http";
-			third = "";
-			print;
-			next;
-		}
-		top == "api" && second == "http" && /^[[:space:]][[:space:]][[:space:]][[:space:]]webui:[[:space:]]*$/ {
-			third = "webui";
-			print;
-			next;
-		}
-		top == "api" && second == "http" && /^[[:space:]][[:space:]][[:space:]][[:space:]]listen:[[:space:]]*/ {
-			print "    listen: \"" default_listen "\"";
-			listen_done = 1;
-			next;
-		}
-		top == "api" && second == "http" && third == "webui" && /^[[:space:]][[:space:]][[:space:]][[:space:]][[:space:]][[:space:]]root:[[:space:]]*/ {
-			print "      root: \"/usr/share/oxidns/webui\"";
-			root_done = 1;
-			next;
-		}
-		{ print }
-		END {
-			if (!listen_done || !root_done)
-				exit 42;
-		}
-	' "$SOURCE_FILE" > "$OUT_FILE"
+	WEBUI_VALUE="$WEBUI_DIR"
+	if ! yq --exit-status '.api.http.listen != null and .api.http.webui.root != null' "$SOURCE_FILE" >/dev/null 2>&1; then
+		return 42
+	fi
+	cp "$SOURCE_FILE" "$OUT_FILE" || return 1
+	DEFAULT_LISTEN="$DEFAULT_LISTEN" WEBUI_VALUE="$WEBUI_VALUE" \
+		yq -i '.api.http.listen = strenv(DEFAULT_LISTEN) | .api.http.webui.root = strenv(WEBUI_VALUE)' "$OUT_FILE"
 }
 
 core_install_error() {

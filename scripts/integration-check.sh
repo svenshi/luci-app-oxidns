@@ -5,6 +5,10 @@ set -eu
 # Tests drive the entry script from the checkout; point it at the in-tree libs.
 OXIDNS_LIB_DIR="$PWD/root/usr/share/oxidns/rpcd/lib"
 export OXIDNS_LIB_DIR
+command -v yq >/dev/null 2>&1 || {
+	printf 'yq is required for integration checks\n' >&2
+	exit 1
+}
 
 json_ok() {
 	node -e "const v=JSON.parse(require('fs').readFileSync(0,'utf8')); if (!($1)) process.exit(1);"
@@ -156,7 +160,7 @@ api:
     webui:
       root: "./webui"
 EOF
-sh -c '
+WEBUI_DIR=/usr/share/oxidns/webui sh -c '
 	. "$1"
 	default_api_listen() { printf "0.0.0.0:9199"; }
 	. "$2"
@@ -164,6 +168,7 @@ sh -c '
 ' sh "$LIB_DIR/status.sh" "$LIB_DIR/core-install.sh" "$LIB_TEST_DIR/full.yaml" "$LIB_TEST_DIR/full.openwrt.yaml"
 grep -q '    listen: "0.0.0.0:9199"' "$LIB_TEST_DIR/full.openwrt.yaml"
 grep -q '      root: "/usr/share/oxidns/webui"' "$LIB_TEST_DIR/full.openwrt.yaml"
+yq -e '.api.http.listen == "0.0.0.0:9199" and .api.http.webui.root == "/usr/share/oxidns/webui"' "$LIB_TEST_DIR/full.openwrt.yaml" >/dev/null
 cat > "$LIB_TEST_DIR/minimal.yaml" <<'EOF'
 # api:
 #   http:
@@ -172,7 +177,7 @@ cat > "$LIB_TEST_DIR/minimal.yaml" <<'EOF'
 #       root: "./webui"
 EOF
 WRITE_CONFIG_RC=0
-sh -c '
+WEBUI_DIR=/usr/share/oxidns/webui sh -c '
 	. "$1"
 	default_api_listen() { printf "0.0.0.0:9199"; }
 	. "$2"
