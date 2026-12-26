@@ -1,6 +1,6 @@
 # luci-app-oxidns
 
-语言：中文 | [English](./README.en.md)
+语言：中文 | [English](./README.en.md) | [Русский](./README.ru.md)
 
 `luci-app-oxidns` 是 OxiDNS 的 OpenWrt / LuCI 管理插件。安装后，LuCI 会出现 `Services -> OxiDNS` 页面，用来安装 OxiDNS 内核二进制、管理 OpenWrt 服务、编辑配置和查看日志。
 
@@ -10,6 +10,7 @@
 
 - `luci-app-oxidns`：LuCI 管理页面、rpcd 后端和 OpenWrt init 服务脚本。
 - `luci-i18n-oxidns-zh-cn`：可选简体中文语言包。
+- `luci-i18n-oxidns-ru`：可选俄语语言包。
 
 ## 安装 LuCI 插件
 
@@ -94,6 +95,8 @@ LuCI 会按当前设备 CPU 架构选择 OxiDNS Linux musl release archive，例
 升级 OxiDNS 内核时，请使用 OxiDNS 自带的升级功能，例如内核 WebUI / API / CLI 中的升级能力。LuCI 不提供内核升级入口。
 
 升级 LuCI 插件时，下载新版本 `luci-app-oxidns` 包并重新安装即可。LuCI 页面内不提供自升级。
+
+使用 LuCI 生成的默认 WebUI 路径时，OxiDNS 服务启动会将工作目录中的 `webui` 链接到 `/usr/share/oxidns/webui`，让内核自升级更新正在提供的页面。升级 LuCI 插件后，重启 OxiDNS 服务以应用此修复。如果内核已升级但页面仍是旧版，请在 `Core` 页面运行 `Repair Reinstall`，用当前内核版本对应的发行包恢复 WebUI。
 
 删除 OxiDNS 内核可以在 LuCI 的 `Core` 页面点击 `Remove Core`。该操作会停止并禁用服务，删除 `/usr/bin/oxidns` 和 `/usr/share/oxidns/webui`，但保留 `/etc/oxidns/config.yaml` 和 `/var/lib/oxidns`。
 

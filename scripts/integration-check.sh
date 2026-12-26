@@ -262,6 +262,7 @@ printf '%s\n' \
 	'procd_set_param() { printf "%s\n" "$*" >> "$PROCD_ARGS"; }' \
 	'. "'"$PWD"'/root/etc/init.d/oxidns"' \
 	'PROG="'"$INIT_STUB_DIR"'/oxidns"' \
+	'WEBUI_DIR="'"$INIT_STUB_DIR"'/share/webui"' \
 	'start_service' > "$INIT_STUB_DIR/drive.sh"
 INIT_STUB_ARGS="$INIT_STUB_DIR/procd-args"
 init_log_destination_args() {
@@ -274,6 +275,40 @@ grep -qx 'stderr 1' "$INIT_STUB_ARGS"
 init_log_destination_args 0
 grep -qx 'stdout 0' "$INIT_STUB_ARGS"
 grep -qx 'stderr 0' "$INIT_STUB_ARGS"
+
+INIT_WEBUI_PATH="$INIT_STUB_DIR/webui"
+INIT_WEBUI_ROOT="$INIT_STUB_DIR/share/webui"
+mkdir -p "$INIT_WEBUI_ROOT"
+printf 'old-served-ui\n' > "$INIT_WEBUI_ROOT/index.html"
+printf 'api:\n  http:\n    listen: ":9199"\n    webui:\n      root: "%s"\n' "$INIT_WEBUI_ROOT" > "$INIT_STUB_DIR/config.yaml"
+init_log_destination_args 1
+test "$(readlink "$INIT_WEBUI_PATH")" = "$INIT_WEBUI_ROOT"
+test "$(cat "$INIT_WEBUI_PATH/index.html")" = old-served-ui
+
+# Replacing the symlink target, as the core updater does, keeps both paths in sync.
+mv "$INIT_WEBUI_ROOT" "$INIT_STUB_DIR/share/previous-webui"
+mkdir "$INIT_WEBUI_ROOT"
+printf 'new-served-ui\n' > "$INIT_WEBUI_ROOT/index.html"
+init_log_destination_args 1
+test "$(readlink "$INIT_WEBUI_PATH")" = "$INIT_WEBUI_ROOT"
+test "$(cat "$INIT_WEBUI_PATH/index.html")" = new-served-ui
+
+# An affected device can already have a separate WebUI tree in its working directory.
+rm "$INIT_WEBUI_PATH"
+mkdir "$INIT_WEBUI_PATH"
+printf 'previously-misplaced-ui\n' > "$INIT_WEBUI_PATH/index.html"
+init_log_destination_args 1
+test "$(readlink "$INIT_WEBUI_PATH")" = "$INIT_WEBUI_ROOT"
+test "$(cat "$INIT_STUB_DIR"/webui-backup.*/webui/index.html)" = previously-misplaced-ui
+
+# Respect a custom WebUI root and leave its working-directory files in place.
+rm "$INIT_WEBUI_PATH"
+mkdir "$INIT_WEBUI_PATH"
+printf 'custom-ui\n' > "$INIT_WEBUI_PATH/index.html"
+printf 'api:\n  http:\n    webui:\n      root: "./webui"\n' > "$INIT_STUB_DIR/config.yaml"
+init_log_destination_args 1
+test ! -L "$INIT_WEBUI_PATH"
+test "$(cat "$INIT_WEBUI_PATH/index.html")" = custom-ui
 rm -rf "$INIT_STUB_DIR"
 
 scripts/check.sh
@@ -461,9 +496,6 @@ tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz e
 for lib in fs json redact paths target yaml settings progress download service archive config-io status logs core-install core-upload core-remove; do
 	tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz "usr/share/oxidns/rpcd/lib/$lib.sh"
 done
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" control.tar.gz
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" data.tar.gz
-tar_nested_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.ipk" control.tar.gz postinst
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .PKGINFO
 tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .PKGINFO '^arch = noarch$'
 tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .PKGINFO '^datahash = [0-9a-f][0-9a-f]*$'
@@ -480,13 +512,26 @@ tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" etc/init.d/oxidns
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-install
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-upgrade
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-deinstall
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .PKGINFO
-tar_member_contains "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .PKGINFO '^arch = noarch$'
-tar_member_contains "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .PKGINFO '^datahash = [0-9a-f][0-9a-f]*$'
-apk_data_has_checksum "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk"
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" usr/lib/lua/luci/i18n
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" usr/lib/lua/luci/i18n/oxidns.zh-cn.lmo
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .post-install
-tar_has_member "$DIST_DIR/luci-i18n-oxidns-zh-cn_0.1.0-r1_all.apk" .post-upgrade
+
+for locale in zh-cn ru; do
+	package="luci-i18n-oxidns-$locale"
+	i18n_base="$DIST_DIR/${package}_0.1.0-r1_all"
+	lmo="usr/lib/lua/luci/i18n/oxidns.$locale.lmo"
+	defaults="etc/uci-defaults/$package"
+	tar_has_member "$i18n_base.ipk" control.tar.gz
+	tar_has_member "$i18n_base.ipk" data.tar.gz
+	tar_nested_has_member "$i18n_base.ipk" control.tar.gz postinst
+	tar_nested_has_member "$i18n_base.ipk" data.tar.gz "$lmo"
+	tar_nested_has_member "$i18n_base.ipk" data.tar.gz "$defaults"
+	tar_has_member "$i18n_base.apk" .PKGINFO
+	tar_member_contains "$i18n_base.apk" .PKGINFO '^arch = noarch$'
+	tar_member_contains "$i18n_base.apk" .PKGINFO '^datahash = [0-9a-f][0-9a-f]*$'
+	apk_data_has_checksum "$i18n_base.apk"
+	tar_has_member "$i18n_base.apk" usr/lib/lua/luci/i18n
+	tar_has_member "$i18n_base.apk" "$lmo"
+	tar_has_member "$i18n_base.apk" "$defaults"
+	tar_member_contains "$i18n_base.apk" .post-install "/$defaults"
+	tar_member_contains "$i18n_base.apk" .post-upgrade "/$defaults"
+done
 
 rm -rf "$DIST_DIR"

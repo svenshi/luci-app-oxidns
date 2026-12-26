@@ -7,7 +7,7 @@
 #   core ops:      CORE_TMP_DIR UPLOAD_PATH
 
 emit_core_remove_locked() {
-	local INPUT REMOVE_CONFIG REMOVE_WORKDIR CONFIG_REMOVED WORKDIR_REMOVED CONFIG_BACKUP INIT
+	local INPUT REMOVE_CONFIG REMOVE_WORKDIR CONFIG_REMOVED WORKDIR_REMOVED CONFIG_BACKUP INIT UPGRADE_WEBUI_PATH
 	INPUT="$(cat)"
 	load_settings
 	core_progress_reset "remove OxiDNS core"
@@ -52,6 +52,11 @@ emit_core_remove_locked() {
 	rm -f "$OXIDNS_BIN"
 	core_progress_command "rm -rf $WEBUI_DIR"
 	rm -rf "$WEBUI_DIR"
+	UPGRADE_WEBUI_PATH="$WORKING_DIR/webui"
+	if [ -L "$UPGRADE_WEBUI_PATH" ] && [ "$(readlink "$UPGRADE_WEBUI_PATH")" = "$WEBUI_DIR" ]; then
+		core_progress_command "rm -f $UPGRADE_WEBUI_PATH"
+		rm -f "$UPGRADE_WEBUI_PATH"
+	fi
 
 	if [ "$REMOVE_CONFIG" = "1" ]; then
 		core_progress_command "rm -f $CONFIG_PATH"
