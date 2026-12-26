@@ -148,7 +148,7 @@ Package: $PKG_NAME
 Version: $PKG_VERSION-r1
 Architecture: all
 Maintainer: Sven Shi <isvenshi@gmail.com>
-Depends: luci-base, rpcd, jsonfilter, uclient-fetch, ca-bundle
+Depends: luci-base, rpcd, jsonfilter, uclient-fetch, ca-bundle, yq
 Source: https://github.com/svenshi/luci-app-oxidns
 Section: luci
 Priority: optional
@@ -196,6 +196,7 @@ depend = rpcd
 depend = jsonfilter
 depend = uclient-fetch
 depend = ca-bundle
+depend = yq
 EOF
 write_rpcd_restart_script "$APK_CONTROL_DIR/.post-install"
 cp "$APK_CONTROL_DIR/.post-install" "$APK_CONTROL_DIR/.post-upgrade"
