@@ -251,6 +251,59 @@ test "$LIB_MISSING_RC" -ne 0
 printf '%s\n' "$LIB_MISSING_OUT" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (v.code !== "lib_missing") process.exit(1);'
 rm -rf "$LIB_TEST_DIR"
 
+# Global log/api override: read hides the API password, save replaces only
+# log/api while preserving other sections and an unchanged stored password.
+OVERRIDE_TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-override-test.XXXXXX")"
+cat > "$OVERRIDE_TEST_DIR/config.yaml" <<'EOF'
+runtime:
+  worker_threads: 4
+api:
+  http:
+    listen: ":9199"
+    auth:
+      type: basic
+      username: admin
+      password: secret-password
+log:
+  level: info
+# plugins comment
+plugins:
+  - tag: main
+EOF
+OVERRIDE_READ="$(CONFIG_PATH="$OVERRIDE_TEST_DIR/config.yaml" TMP_ROOT="$OVERRIDE_TEST_DIR" sh -c '
+	load_settings() { :; }
+	. "$1"
+	. "$2"
+	. "$3"
+	emit_config_override_read
+' sh "$LIB_DIR/json.sh" "$LIB_DIR/fs.sh" "$LIB_DIR/config-override.sh")"
+printf '%s\n' "$OVERRIDE_READ" | node -e 'const v=JSON.parse(require("fs").readFileSync(0,"utf8")); if (!v.ok || v.log.level !== "info" || v.api.http.listen !== ":9199" || v.api.http.auth.password !== "" || v.api_auth_password_set !== true || JSON.stringify(v).includes("secret-password")) process.exit(1);'
+mkdir "$OVERRIDE_TEST_DIR/bin"
+cat > "$OVERRIDE_TEST_DIR/bin/jsonfilter" <<'EOF'
+#!/usr/bin/env node
+const fs = require('fs');
+const expr = process.argv[process.argv.indexOf('-e') + 1] || '';
+const key = expr.replace(/^@\./, '');
+if (!/^[a-z_]+$/.test(key)) process.exit(1);
+const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+if (data[key] === undefined) process.exit(1);
+console.log(typeof data[key] === 'string' ? data[key] : JSON.stringify(data[key]));
+EOF
+chmod 755 "$OVERRIDE_TEST_DIR/bin/jsonfilter"
+OVERRIDE_SAVE="$(PATH="$OVERRIDE_TEST_DIR/bin:$PATH" CONFIG_PATH="$OVERRIDE_TEST_DIR/config.yaml" WORKING_DIR="$OVERRIDE_TEST_DIR" TMP_ROOT="$OVERRIDE_TEST_DIR" sh -c '
+	load_settings() { :; }
+	validate_config_file() { return 0; }
+	. "$1"
+	. "$2"
+	. "$3"
+	printf "%s" "$4" | emit_config_override_save
+' sh "$LIB_DIR/json.sh" "$LIB_DIR/fs.sh" "$LIB_DIR/config-override.sh" \
+	'{"log":"{\"level\":\"debug\",\"rotation\":{\"type\":\"daily\",\"max_files\":7}}","api":"{\"http\":{\"listen\":\"0.0.0.0:9199\",\"auth\":{\"type\":\"basic\",\"username\":\"admin\",\"password\":\"\"}}}","base_mtime":"","restart":"false"}')"
+printf '%s\n' "$OVERRIDE_SAVE" | json_ok "v.ok === true"
+yq -e '.runtime.worker_threads == 4 and .plugins[0].tag == "main" and .log.level == "debug" and .log.rotation.type == "daily" and .log.rotation.max_files == 7 and .api.http.listen == "0.0.0.0:9199" and .api.http.auth.password == "secret-password"' "$OVERRIDE_TEST_DIR/config.yaml" >/dev/null
+grep -q '# plugins comment' "$OVERRIDE_TEST_DIR/config.yaml"
+rm -rf "$OVERRIDE_TEST_DIR"
+
 INIT_STUB_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-init-stub.XXXXXX")"
 printf '#!/bin/sh\nsleep 30\n' > "$INIT_STUB_DIR/oxidns"
 : > "$INIT_STUB_DIR/config.yaml"
@@ -319,7 +372,7 @@ rm -rf "$INIT_STUB_DIR"
 scripts/check.sh
 scripts/service-check.sh
 
-root/usr/libexec/rpcd/luci.oxidns list | json_ok "'status' in v && 'core_install' in v && 'core_reinstall' in v && 'core_upload_install' in v && 'core_progress' in v && 'core_remove' in v && 'logs_recent' in v && 'settings_read' in v && !('config_basic_read' in v) && !('config_basic_save' in v)"
+root/usr/libexec/rpcd/luci.oxidns list | json_ok "'status' in v && 'core_install' in v && 'core_reinstall' in v && 'core_upload_install' in v && 'core_progress' in v && 'core_remove' in v && 'logs_recent' in v && 'config_override_read' in v && 'config_override_save' in v && 'settings_read' in v && !('config_basic_read' in v) && !('config_basic_save' in v)"
 root/usr/libexec/rpcd/luci.oxidns call status | json_ok "v.ok === true && v.core && v.core.installed === false && v.webui && v.webui.installed === false && typeof v.webui.url === 'string' && typeof v.webui.local_only === 'boolean' && typeof v.webui.wildcard === 'boolean' && !('api' in v) && !('api_base_url' in v) && !('package' in v) && !('package_manager' in v)"
 TARGET_FAKE_BIN="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-target-fake-bin.XXXXXX")"
 TARGET_CASES="$(mktemp "${TMPDIR:-/tmp}/oxidns-target-cases.XXXXXX")"
@@ -348,7 +401,7 @@ mkdir -p "$LOCK_TEST_DIR/luci-oxidns/core-operation.lock"
 printf '%s\n' "$$" > "$LOCK_TEST_DIR/luci-oxidns/core-operation.lock/pid"
 TMPDIR="$LOCK_TEST_DIR" root/usr/libexec/rpcd/luci.oxidns call core_reinstall | json_ok "v.ok === false && v.code === 'core_operation_busy'"
 rm -rf "$LOCK_TEST_DIR"
-node -e "const acl=JSON.parse(require('fs').readFileSync('root/usr/share/rpcd/acl.d/luci-app-oxidns.json','utf8'))['luci-app-oxidns']; const read=acl.read.ubus['luci.oxidns']; const write=acl.write.ubus['luci.oxidns']; if (read.includes('config_validate') || !write.includes('config_validate')) process.exit(1);"
+node -e "const acl=JSON.parse(require('fs').readFileSync('root/usr/share/rpcd/acl.d/luci-app-oxidns.json','utf8'))['luci-app-oxidns']; const read=acl.read.ubus['luci.oxidns']; const write=acl.write.ubus['luci.oxidns']; if (read.includes('config_validate') || !write.includes('config_validate') || !read.includes('config_override_read') || !write.includes('config_override_save')) process.exit(1);"
 JSON_ESCAPED="$(printf '%s\n' 'listen: "127.0.0.1:9199"' | awk 'BEGIN { ORS = "" } { if (NR > 1) printf "\\n"; for (i = 1; i <= length($0); i++) { c = substr($0, i, 1); if (c == "\\") printf "\\\\"; else if (c == "\"") printf "\\\""; else if (c == "\t") printf "\\t"; else if (c == "\r") printf "\\r"; else printf "%s", c; } }')"
 test "$JSON_ESCAPED" = 'listen: \"127.0.0.1:9199\"'
 PROGRESS_TEST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-progress-test.XXXXXX")"
@@ -498,7 +551,7 @@ tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz postinst
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz postrm
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz etc/init.d/oxidns
-for lib in fs json redact paths target yaml settings progress download service archive config-io status logs core-install core-upload core-remove; do
+for lib in fs json redact paths target yaml settings progress download service archive config-io config-override status logs core-install core-upload core-remove; do
 	tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz "usr/share/oxidns/rpcd/lib/$lib.sh"
 done
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .PKGINFO
@@ -511,7 +564,7 @@ tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" etc/config
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" usr/share/luci/menu.d
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" www/luci-static/resources/view/oxidns
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" usr/libexec/rpcd/luci.oxidns
-for lib in fs json redact paths target yaml settings progress download service archive config-io status logs core-install core-upload core-remove; do
+for lib in fs json redact paths target yaml settings progress download service archive config-io config-override status logs core-install core-upload core-remove; do
 	tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" "usr/share/oxidns/rpcd/lib/$lib.sh"
 done
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" etc/init.d/oxidns

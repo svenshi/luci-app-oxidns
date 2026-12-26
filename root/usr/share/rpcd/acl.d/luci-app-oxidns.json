@@ -7,6 +7,7 @@
 					"status",
 					"core_progress",
 					"config_read",
+					"config_override_read",
 					"settings_read",
 					"logs_recent"
 				]
@@ -30,6 +31,7 @@
 					"service_disable",
 					"config_validate",
 					"config_save",
+					"config_override_save",
 					"settings_save"
 				]
 			}

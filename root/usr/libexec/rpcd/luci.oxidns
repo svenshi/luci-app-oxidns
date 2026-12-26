@@ -33,7 +33,7 @@ DOWNLOAD_RC=""
 # OXIDNS_LIB_DIR is an env override for tests only; never derive this from $0
 # because rpcd may invoke this script through a different path.
 LIB_DIR="${OXIDNS_LIB_DIR:-/usr/share/oxidns/rpcd/lib}"
-for lib in fs json redact paths target yaml settings progress download service archive config-io status logs core-install core-upload core-remove; do
+for lib in fs json redact paths target yaml settings progress download service archive config-io config-override status logs core-install core-upload core-remove; do
 	LIB_FILE="$LIB_DIR/$lib.sh"
 	# Check readability first: a failed `.` is a special-builtin error and some
 	# POSIX shells exit immediately even when it is used as an `if` condition.
@@ -61,6 +61,8 @@ case "${1:-}" in
 		printf '"config_read":{},'
 		printf '"config_validate":{"content":"string"},'
 		printf '"config_save":{"content":"string","base_mtime":"string","restart":"boolean"},'
+		printf '"config_override_read":{},'
+		printf '"config_override_save":{"log":"string","api":"string","base_mtime":"string","restart":"boolean"},'
 		printf '"settings_read":{},'
 		printf '"settings_save":{"core_repository":"string","core_bundle":"string","config_path":"string","working_dir":"string","download_proxy":"string","github_token":"string","clear_download_proxy":"boolean","clear_github_token":"boolean","log_syslog":"string"},'
 		printf '"logs_recent":{"limit":"number","channel":"string"}'
@@ -109,6 +111,12 @@ case "${1:-}" in
 				;;
 			config_save)
 				emit_config_save
+				;;
+			config_override_read)
+				emit_config_override_read
+				;;
+			config_override_save)
+				emit_config_override_save
 				;;
 			settings_read)
 				emit_settings_read
