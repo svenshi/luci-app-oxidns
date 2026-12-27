@@ -110,6 +110,16 @@ function saveYaml(restart) {
 	});
 }
 
+// Values overridden on the Override page win over what this file says.
+function overrideNotice(config) {
+	var count = parseInt(config.override_count, 10);
+	if (!(count > 0))
+		return '';
+
+	return E('div', { 'class': 'alert-message info', 'style': 'margin: 1em 0;' },
+		_('%d override(s) from the Override page take precedence over the runtime, log and api values in this file.').format(count));
+}
+
 return view.extend({
 	load: function() {
 		var configPromise = L.resolveDefault(callConfigRead(), null).then(function(config) {
@@ -163,7 +173,7 @@ return view.extend({
 		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('OxiDNS Configuration')),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('Edit, validate, and save the full OxiDNS YAML configuration file.')),
+				_('Edit, validate, and save the full OxiDNS YAML configuration file. Runtime, log and api values can also be overridden on the Override page.')),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('YAML')),
 				E('div', { 'class': 'table cbi-section-table' }, [
@@ -172,6 +182,7 @@ return view.extend({
 						E('div', { 'class': 'td left' }, valueOrDash(configState.path))
 					])
 				]),
+				overrideNotice(configState),
 				readFailed ? E('div', {
 					'class': 'alert-message warning',
 					'style': 'margin: 1em 0;'

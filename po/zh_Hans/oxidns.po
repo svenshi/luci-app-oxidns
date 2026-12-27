@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: luci-app-oxidns\n"
-"PO-Revision-Date: 2026-06-27 00:00+0000\n"
+"PO-Revision-Date: 2026-12-27 00:00+0000\n"
 "Last-Translator: Sven Shi <isvenshi@gmail.com>\n"
 "Language-Team: Chinese Simplified\n"
 "Language: zh_Hans\n"
@@ -10,23 +10,17 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-msgid "A password is currently configured. Enter a new value to replace it."
-msgstr "当前已配置密码。输入新值可替换现有密码。"
+msgid "%d override(s) from the Override page take precedence over the runtime, log and api values in this file."
+msgstr "覆写页中的 %d 项覆写优先于此文件中的 runtime、log 与 api 值。"
+
+msgid "%s (not published for this device)"
+msgstr "%s（未为当前设备发布）"
 
 msgid "A token is currently configured. Enter a new value to replace it."
 msgstr "当前已配置 Token。输入新值可替换现有 Token。"
 
-msgid "Actions"
-msgstr "操作"
-
-msgid "Allowed CORS origins"
-msgstr "允许的 CORS 来源"
-
 msgid "API"
 msgstr "API"
-
-msgid "API basic auth requires both username and password."
-msgstr "API Basic 认证需要同时填写用户名和密码。"
 
 msgid "API SSL cert and key must be configured together."
 msgstr "API SSL 证书与私钥必须成对配置。"
@@ -34,8 +28,26 @@ msgstr "API SSL 证书与私钥必须成对配置。"
 msgid "API SSL client CA is required when client certificate verification is enabled."
 msgstr "启用客户端证书校验时必须配置客户端 CA。"
 
-msgid "API WebUI root is required when WebUI options are set."
-msgstr "配置 WebUI 选项时必须填写 WebUI 根目录。"
+msgid "API basic auth requires a password."
+msgstr "API Basic 认证需要填写密码。"
+
+msgid "API basic auth requires a username."
+msgstr "API Basic 认证需要填写用户名。"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Active overrides"
+msgstr "生效中的覆写"
+
+msgid "Allowed CORS origins"
+msgstr "允许的 CORS 来源"
+
+msgid "An http(s) address of a .tar.gz or .zip archive with an index.html at its root or in a single wrapper directory. The GitHub token is never sent to it."
+msgstr "指向 .tar.gz 或 .zip 压缩包的 http(s) 地址，压缩包根目录（或单层包裹目录）下需包含 index.html。GitHub Token 不会发送到该地址。"
+
+msgid "An override password is set. Enter a new value to replace it, leave blank to keep it."
+msgstr "已设置覆写密码。输入新值可替换，留空则保持不变。"
 
 msgid "App logs"
 msgstr "App 日志"
@@ -45,6 +57,9 @@ msgstr "正在执行服务操作..."
 
 msgid "Available"
 msgstr "可用"
+
+msgid "Base configuration"
+msgstr "基础配置"
 
 msgid "Basic auth password"
 msgstr "Basic 认证密码"
@@ -58,11 +73,14 @@ msgstr "二进制路径"
 msgid "Build"
 msgstr "构建信息"
 
-msgid "Cancel"
-msgstr "取消"
-
 msgid "Bundle"
 msgstr "Bundle"
+
+msgid "Bundle mismatch"
+msgstr "Bundle 不一致"
+
+msgid "Cancel"
+msgstr "取消"
 
 msgid "Clear"
 msgstr "清空"
@@ -106,14 +124,14 @@ msgstr "控制 OxiDNS 的 OpenWrt init 服务。"
 msgid "Core"
 msgstr "内核"
 
-msgid "Core logs"
-msgstr "核心日志"
-
 msgid "Core Status"
 msgstr "内核状态"
 
 msgid "Core bundle"
 msgstr "内核 bundle"
+
+msgid "Core logs"
+msgstr "核心日志"
 
 msgid "Core operation completed."
 msgstr "内核操作已完成。"
@@ -124,29 +142,59 @@ msgstr "内核操作失败"
 msgid "Core repository"
 msgstr "内核仓库"
 
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Default"
+msgstr "默认"
+
 msgid "Delete configuration file"
 msgstr "删除配置文件"
 
 msgid "Delete working directory"
 msgstr "删除工作目录"
 
+msgid "Details"
+msgstr "详情"
+
 msgid "Disable"
 msgstr "禁用"
 
-msgid "Download proxy"
-msgstr "下载代理"
+msgid "Disabled"
+msgstr "已禁用"
+
+msgid "Download a WebUI archive from the address below at core install, repair reinstall or on request."
+msgstr "在安装内核、修复重装或手动触发时，从下方地址下载 WebUI 压缩包。"
+
+msgid "Download and install WebUI"
+msgstr "下载并安装 WebUI"
 
 msgid "Download core archive"
 msgstr "下载内核压缩包"
 
+msgid "Download proxy"
+msgstr "下载代理"
+
 msgid "Download release metadata"
 msgstr "下载 release 元数据"
+
+msgid "Downloading and installing WebUI..."
+msgstr "正在下载并安装 WebUI..."
 
 msgid "Edit, validate, and save the full OxiDNS YAML configuration file."
 msgstr "编辑、校验并保存完整的 OxiDNS YAML 配置文件。"
 
+msgid "Edit, validate, and save the full OxiDNS YAML configuration file. Runtime, log and api values can also be overridden on the Override page."
+msgstr "编辑、校验并保存完整的 OxiDNS YAML 配置文件。runtime、log 与 api 的值也可以在覆写页中覆写。"
+
 msgid "Enable"
 msgstr "启用"
+
+msgid "Enable WebUI"
+msgstr "启用 WebUI"
+
+msgid "Enabled"
+msgstr "已启用"
 
 msgid "Error"
 msgstr "错误"
@@ -172,14 +220,14 @@ msgstr "安装内核"
 msgid "Install core files"
 msgstr "安装内核文件"
 
+msgid "Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself."
+msgstr "安装或修复 OxiDNS 内核二进制。运行时升级由 OxiDNS 自身处理。"
+
 msgid "Install the OxiDNS core before editing the configuration."
 msgstr "请先安装 OxiDNS 内核，再编辑配置。"
 
 msgid "Install the OxiDNS core before using service controls."
 msgstr "请先安装 OxiDNS 内核，再使用服务控制。"
-
-msgid "Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself."
-msgstr "安装或修复 OxiDNS 内核二进制。运行时升级由 OxiDNS 自身处理。"
 
 msgid "Installed"
 msgstr "已安装"
@@ -189,6 +237,9 @@ msgstr "正在安装 OxiDNS 内核..."
 
 msgid "Installing uploaded OxiDNS core..."
 msgstr "正在安装上传的 OxiDNS 内核..."
+
+msgid "Leave blank to use the base configuration value."
+msgstr "留空则使用基础配置的值。"
 
 msgid "Listen address"
 msgstr "监听地址"
@@ -223,6 +274,15 @@ msgstr "否"
 msgid "Not installed"
 msgstr "未安装"
 
+msgid "Not now"
+msgstr "暂不"
+
+msgid "Official"
+msgstr "官方"
+
+msgid "Open WebUI"
+msgstr "打开 WebUI"
+
 msgid "Operation completed."
 msgstr "操作已完成。"
 
@@ -232,17 +292,14 @@ msgstr "操作失败"
 msgid "Optional. The token is never shown after saving."
 msgstr "可选。保存后不会再显示 Token。"
 
-msgid "Open WebUI"
-msgstr "打开 WebUI"
-
 msgid "Override"
 msgstr "覆写"
 
-msgid "Override saved."
-msgstr "覆写已保存。"
+msgid "Override values of the base configuration without editing the configuration file."
+msgstr "无需编辑配置文件即可覆写基础配置中的值。"
 
-msgid "Override the global runtime, log and api sections without touching other configuration sections."
-msgstr "覆写全局配置的 runtime、log 与 api 段，不影响其它配置项。"
+msgid "Override values of the base configuration without editing the configuration file. Blank fields use the base value; the placeholders show it."
+msgstr "无需编辑配置文件即可覆写基础配置中的值。留空的字段使用基础配置的值，placeholder 中会显示该值。"
 
 msgid "Overview"
 msgstr "概览"
@@ -301,14 +358,14 @@ msgstr "删除 OxiDNS 内核"
 msgid "Remove the OxiDNS core binary and Web UI files."
 msgstr "删除 OxiDNS 内核二进制和 Web UI 文件。"
 
-msgid "Remove the OxiDNS core binary? Configuration and runtime data will be preserved."
-msgstr "确定删除 OxiDNS 内核二进制？配置和运行时数据会保留。"
-
 msgid "Removing OxiDNS core..."
 msgstr "正在删除 OxiDNS 内核..."
 
 msgid "Repair Reinstall"
 msgstr "修复重装"
+
+msgid "Repair Reinstall installs the selected bundle at the current version and applies the configured WebUI source."
+msgstr "修复重装会按当前版本安装所选 bundle，并按配置的 WebUI 来源处理 WebUI 文件。"
 
 msgid "Repair reinstalling OxiDNS core..."
 msgstr "正在修复重装 OxiDNS 内核..."
@@ -327,6 +384,9 @@ msgstr "继续"
 
 msgid "Rotation"
 msgstr "轮转策略"
+
+msgid "Rotation max files is not used when rotation is set to never."
+msgstr "轮转策略为 never 时不使用最大保留文件数。"
 
 msgid "Rotation max files must be a non-negative integer."
 msgstr "最大保留文件数必须为非负整数。"
@@ -352,8 +412,17 @@ msgstr "正在保存并重启服务..."
 msgid "Saving configuration..."
 msgstr "正在保存配置..."
 
+msgid "Saving overrides..."
+msgstr "正在保存覆写..."
+
+msgid "Saving settings and restarting service..."
+msgstr "正在保存设置并重启服务..."
+
 msgid "Saving settings..."
 msgstr "正在保存设置..."
+
+msgid "Select release archive"
+msgstr "选择 release 压缩包"
 
 msgid "Service"
 msgstr "服务"
@@ -373,9 +442,6 @@ msgstr "设置"
 msgid "Settings saved."
 msgstr "设置已保存。"
 
-msgid "Select release archive"
-msgstr "选择 release 压缩包"
-
 msgid "Stage"
 msgstr "阶段"
 
@@ -394,32 +460,47 @@ msgstr "停止"
 msgid "Stopped"
 msgstr "已停止"
 
-msgid "Target"
-msgstr "目标架构"
-
-msgid "Details"
-msgstr "详情"
-
 msgid "TLS certificate"
 msgstr "TLS 证书"
 
 msgid "TLS private key"
 msgstr "TLS 私钥"
 
-msgid "Unable to query OxiDNS status"
-msgstr "无法查询 OxiDNS 状态"
+msgid "Target"
+msgstr "目标架构"
+
+msgid "The WebUI is disabled in the settings, so WebUI options are not applied."
+msgstr "设置中已禁用 WebUI，因此 WebUI 相关选项不会生效。"
+
+msgid "The base configuration sets a password. Leave blank to keep using it."
+msgstr "基础配置中已设置密码。留空则继续使用该密码。"
+
+msgid "The installed core is the %s bundle, but the settings select %s."
+msgstr "已安装的内核是 %s bundle，但设置中选择的是 %s。"
+
+msgid "The installed core is the %s bundle, which differs from the bundle selected in Settings. Repair Reinstall installs the selected bundle and applies the configured WebUI source."
+msgstr "已安装的内核是 %s bundle，与设置中选择的 bundle 不一致。修复重装会安装所选 bundle，并按配置的 WebUI 来源处理 WebUI 文件。"
 
 msgid "Unable to load configuration."
 msgstr "无法加载配置。"
 
+msgid "Unable to query OxiDNS status"
+msgstr "无法查询 OxiDNS 状态"
+
 msgid "Unavailable"
 msgstr "不可用"
+
+msgid "Unpack core archive"
+msgstr "解压内核压缩包"
+
+msgid "Upload Core"
+msgstr "上传内核"
 
 msgid "Upload has been cancelled"
 msgstr "上传已取消"
 
-msgid "Upload Core"
-msgstr "上传内核"
+msgid "Use the WebUI bundled with the downloaded core archive."
+msgstr "使用下载的内核压缩包中自带的 WebUI。"
 
 msgid "Validate"
 msgstr "校验"
@@ -433,8 +514,8 @@ msgstr "校验上传的内核"
 msgid "Validating configuration..."
 msgstr "正在校验配置..."
 
-msgid "Unpack core archive"
-msgstr "解压内核压缩包"
+msgid "Validating overrides..."
+msgstr "正在校验覆写..."
 
 msgid "Verify checksum"
 msgstr "校验 checksum"
@@ -448,8 +529,17 @@ msgstr "版本"
 msgid "View recent OxiDNS core output or luci-app-oxidns activity from OpenWrt logread. Real-time install, upload and removal progress is shown on the Core page."
 msgstr "查看 OpenWrt logread 中最近的 OxiDNS 核心输出或 luci-app-oxidns 活动。安装、上传和移除的实时进度请在 Core 页查看。"
 
+msgid "Waiting for command output..."
+msgstr "正在等待命令输出..."
+
 msgid "WebUI"
 msgstr "WebUI"
+
+msgid "WebUI archive URL"
+msgstr "WebUI 压缩包地址"
+
+msgid "WebUI files"
+msgstr "WebUI 文件"
 
 msgid "WebUI files are not installed."
 msgstr "WebUI 文件尚未安装。"
@@ -457,14 +547,26 @@ msgstr "WebUI 文件尚未安装。"
 msgid "WebUI index"
 msgstr "WebUI 首页文件"
 
+msgid "WebUI is disabled in the settings."
+msgstr "设置中已禁用 WebUI。"
+
 msgid "WebUI listens on loopback only. Configure the HTTP listen address to a LAN-reachable address, or use an SSH tunnel."
 msgstr "WebUI 仅监听 loopback。请把 HTTP 监听地址配置为局域网可访问地址，或使用 SSH 隧道。"
 
-msgid "Waiting for command output..."
-msgstr "正在等待命令输出..."
-
 msgid "WebUI root"
 msgstr "WebUI 根目录"
+
+msgid "WebUI setting"
+msgstr "WebUI 设置"
+
+msgid "WebUI source"
+msgstr "WebUI 来源"
+
+msgid "When disabled, the LuCI log page no longer shows new runtime logs. Restart OxiDNS after changing this setting."
+msgstr "关闭后，LuCI 日志页不再显示新的运行日志；修改后需重启 OxiDNS 服务。"
+
+msgid "When enabled, the OxiDNS WebUI is served by the core management API after the next restart. The minimal bundle has no WebUI."
+msgstr "启用后，OxiDNS WebUI 将由内核管理 API 在下次重启后提供。minimal bundle 不包含 WebUI。"
 
 msgid "Worker threads"
 msgstr "工作线程数"
@@ -478,11 +580,18 @@ msgstr "工作目录"
 msgid "Write to system log"
 msgstr "写入系统日志"
 
-msgid "When disabled, the LuCI log page no longer shows new runtime logs. Restart OxiDNS after changing this setting."
-msgstr "关闭后，LuCI 日志页不再显示新的运行日志；修改后需重启 OxiDNS 服务。"
-
 msgid "YAML"
 msgstr "YAML"
 
 msgid "Yes"
 msgstr "是"
+
+msgid "off"
+msgstr "关"
+
+msgid "on"
+msgstr "开"
+
+msgid "unset"
+msgstr "未设置"
+

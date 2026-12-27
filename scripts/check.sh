@@ -2,6 +2,11 @@
 
 set -eu
 
+# The frontend contract gate asks the entry script for its `list`; it must
+# load the in-tree libraries for that.
+OXIDNS_LIB_DIR="$PWD/root/usr/share/oxidns/rpcd/lib"
+export OXIDNS_LIB_DIR
+
 node -e "for (const f of ['htdocs/luci-static/resources/view/oxidns/overview.js','htdocs/luci-static/resources/view/oxidns/core.js','htdocs/luci-static/resources/view/oxidns/config.js','htdocs/luci-static/resources/view/oxidns/override.js','htdocs/luci-static/resources/view/oxidns/logs.js','htdocs/luci-static/resources/view/oxidns/settings.js']) new Function(require('fs').readFileSync(f,'utf8'));"
 node -e "for (const f of ['root/usr/share/luci/menu.d/luci-app-oxidns.json','root/usr/share/rpcd/acl.d/luci-app-oxidns.json','root/usr/share/oxidns/targets.json']) JSON.parse(require('fs').readFileSync(f,'utf8'));"
 node <<'NODE'
@@ -50,11 +55,87 @@ for (const [label, ids] of [['POT', pot], ['zh_Hans PO', zh]]) {
 		if (!ids.has(id))
 			failures.push(`${label} missing msgid: ${id}`);
 	}
+	for (const id of [...ids].sort()) {
+		if (!required.has(id))
+			failures.push(`${label} stale msgid: ${id}`);
+	}
 }
-for (const id of [...pot].sort()) {
-	if (!required.has(id))
-		failures.push(`POT stale msgid: ${id}`);
+if (failures.length) {
+	console.error(failures.join('\n'));
+	process.exit(1);
 }
+NODE
+node <<'NODE'
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+// Frontend/backend contract: every rpc helper a view uses is declared in that
+// view (view files do not share scope), its method exists in the backend's
+// `list`, and its positional params match the published signature.
+const list = JSON.parse(execFileSync('sh', ['root/usr/libexec/rpcd/luci.oxidns', 'list'], { encoding: 'utf8' }));
+const viewDir = 'htdocs/luci-static/resources/view/oxidns';
+const failures = [];
+for (const file of fs.readdirSync(viewDir).filter((name) => name.endsWith('.js')).sort()) {
+	const source = fs.readFileSync(path.join(viewDir, file), 'utf8');
+	const declared = new Set();
+	const signatures = [];
+	for (const match of source.matchAll(/rpc\.declare\(\{([\s\S]*?)\}\)/g)) {
+		const body = match[1];
+		const method = (body.match(/method:\s*'([a-z_]+)'/) || [])[1];
+		const params = (((body.match(/params:\s*\[([^\]]*)\]/) || [])[1] || '').match(/'[^']*'/g) || []).map((s) => s.replace(/'/g, ''));
+		signatures.push({ method, params });
+	}
+	for (const match of source.matchAll(/var\s+(call[A-Za-z0-9_]*)\s*=|function\s+(call[A-Z][A-Za-z0-9_]*)\s*\(/g))
+		declared.add(match[1] || match[2]);
+	for (const match of source.matchAll(/\b(call[A-Z][A-Za-z0-9_]*)\b/g)) {
+		if (!declared.has(match[1]))
+			failures.push(`${file}: rpc helper ${match[1]} is used but not declared in this view`);
+	}
+	for (const { method, params } of signatures) {
+		if (!(method in list)) {
+			failures.push(`${file}: rpc method ${method} is not published by the backend`);
+			continue;
+		}
+		const signature = Object.keys(list[method]);
+		if (JSON.stringify(signature) !== JSON.stringify(params))
+			failures.push(`${file}: ${method} params [${params}] differ from the backend signature [${signature}]`);
+	}
+}
+if (failures.length) {
+	console.error(failures.join('\n'));
+	process.exit(1);
+}
+NODE
+node <<'NODE'
+const fs = require('fs');
+
+// targets.json (schema 2) lists the bundles published per target; "full"
+// exists everywhere and is the default.
+const targets = JSON.parse(fs.readFileSync('root/usr/share/oxidns/targets.json', 'utf8'));
+if (targets.schema_version !== 2) {
+	console.error('targets.json: schema_version must be 2');
+	process.exit(1);
+}
+const failures = [];
+for (const target of targets.targets) {
+	if (!Array.isArray(target.bundles) || !target.bundles.includes('full'))
+		failures.push(`targets.json: ${target.rust_target} must list bundles including full`);
+	for (const bundle of target.bundles || [])
+		if (!['full', 'standard', 'minimal'].includes(bundle))
+			failures.push(`targets.json: ${target.rust_target} lists unknown bundle ${bundle}`);
+}
+// The override library and the render script must agree on the option names.
+const overrideLib = fs.readFileSync('root/usr/share/oxidns/rpcd/lib/config-override.sh', 'utf8');
+const renderScript = fs.readFileSync('root/usr/share/oxidns/render-runtime-config.sh', 'utf8');
+const overrideKeys = [...overrideLib.matchAll(/"([a-z_]+)=" \+/g)].map((m) => m[1]);
+if (overrideKeys.length !== 15) {
+	console.error(`config-override.sh: expected 15 override options, found ${overrideKeys.length}`);
+	process.exit(1);
+}
+for (const key of overrideKeys)
+	if (!renderScript.includes(`uci_get_override ${key})`))
+		failures.push(`render-runtime-config.sh does not read override option ${key}`);
 if (failures.length) {
 	console.error(failures.join('\n'));
 	process.exit(1);
