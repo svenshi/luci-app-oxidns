@@ -635,6 +635,11 @@ for LOG_SYSLOG_TEST in 0 1 0; do
 done
 printf '%s' '{}' | backend call settings_save |
 	json_ok "v.ok === true && v.log_syslog === false && v.webui_enabled === true"
+# A partial save keeps the fields it did not send: an install that follows
+# must not fall back to the default working directory.
+printf '%s' '{"webui_source":"official"}' | backend call settings_save |
+	json_ok "v.ok === true && v.working_dir.endsWith('/work') && v.core_bundle === 'full' && v.core_repository === 'svenshi/oxidns'"
+grep -Fqx "oxidns.main.working_dir=$BACKEND_DIR/work" "$FAKE_UCI_STATE"
 printf '%s' '{"log_syslog":"invalid"}' | backend call settings_save |
 	json_ok "v.ok === false && v.code === 'invalid_log_syslog'"
 backend call settings_read | json_ok "v.ok === true && v.log_syslog === false"
@@ -651,13 +656,13 @@ printf '%s' '{"webui_enabled":true,"core_bundle":"minimal"}' | backend call sett
 printf '%s' '{"webui_enabled":false,"core_bundle":"minimal"}' | backend call settings_save |
 	json_ok "v.ok === true && v.webui_enabled === false && v.core_bundle === 'minimal'"
 grep -Fqx 'oxidns.main.webui_enabled=0' "$FAKE_UCI_STATE"
-printf '%s' '{"webui_enabled":true,"webui_source":"custom"}' | backend call settings_save |
+printf '%s' '{"webui_enabled":true,"core_bundle":"full","webui_source":"custom"}' | backend call settings_save |
 	json_ok "v.ok === false && v.code === 'invalid_webui_url'"
 printf '%s' '{"webui_enabled":true,"webui_source":"custom","core_bundle":"full","webui_url":"ftp://example.invalid/web.tar.gz"}' | backend call settings_save |
 	json_ok "v.ok === false && v.code === 'invalid_webui_url'"
 printf '%s' '{"webui_enabled":true,"webui_source":"custom","core_bundle":"full","webui_url":"https://example.invalid/web with space.tar.gz"}' | backend call settings_save |
 	json_ok "v.ok === false && v.code === 'invalid_webui_url'"
-printf '%s' '{"webui_enabled":true,"webui_source":"builtin"}' | backend call settings_save |
+printf '%s' '{"webui_enabled":true,"core_bundle":"full","webui_source":"builtin"}' | backend call settings_save |
 	json_ok "v.ok === false && v.code === 'invalid_webui_source'"
 ! grep -q '^oxidns.main.webui_url=' "$FAKE_UCI_STATE"
 printf '%s' '{"webui_enabled":true,"webui_source":"custom","core_bundle":"full","webui_url":"https://example.invalid/web.tar.gz"}' | backend call settings_save |

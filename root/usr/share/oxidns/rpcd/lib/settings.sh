@@ -143,6 +143,12 @@ emit_settings_save() {
 		return 1
 	fi
 
+	# A field the page did not send keeps its stored value, like log_syslog and
+	# the WebUI options below; an empty value means the default. Resetting the
+	# working directory here would send the next install to the default one.
+	if ! input_has_key core_repository "$INPUT"; then REPOSITORY_VALUE="$CORE_REPOSITORY"; fi
+	if ! input_has_key core_bundle "$INPUT"; then BUNDLE_VALUE="$CORE_BUNDLE"; fi
+	if ! input_has_key working_dir "$INPUT"; then WORKING_VALUE="$WORKING_DIR"; fi
 	[ -n "$REPOSITORY_VALUE" ] || REPOSITORY_VALUE="$DEFAULT_CORE_REPOSITORY"
 	[ -n "$BUNDLE_VALUE" ] || BUNDLE_VALUE="$DEFAULT_CORE_BUNDLE"
 	[ -n "$WORKING_VALUE" ] || WORKING_VALUE="$DEFAULT_WORKING_DIR"
