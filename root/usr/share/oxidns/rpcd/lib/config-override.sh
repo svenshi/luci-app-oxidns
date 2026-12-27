@@ -9,9 +9,25 @@
 # them, proves the result with `oxidns check` on a preview rendered by that
 # same script from the staged values, and only then commits or reverts UCI.
 # Other top-level sections (network, include, plugins) are never modified.
+#
+# The Override page does not depend on the config file: while it is missing
+# the base values are empty, validation runs against the package default
+# and a save installs that default first.
 
 uci_override_get() {
 	uci -q get "oxidns.override.$1" 2>/dev/null || true
+}
+
+# The file the overrides are applied to: the base config, or the package
+# default while the base config is missing. Prints nothing when neither is
+# readable, which leaves nothing to check the overrides against.
+override_base_file() {
+	if [ -r "$CONFIG_PATH" ]; then
+		printf '%s' "$CONFIG_PATH"
+	elif [ -r "$DEFAULT_CONFIG_TEMPLATE" ]; then
+		printf '%s' "$DEFAULT_CONFIG_TEMPLATE"
+	fi
+	return 0
 }
 
 # Reads the 15 override values of the request's override document (JSON) as
@@ -87,10 +103,10 @@ override_stage_from_input() {
 		json_error "yq_unavailable" "yq command not found"
 		return 1
 	fi
-	if [ ! -r "$CONFIG_PATH" ]; then
-		printf '{"ok":false,"code":"config_not_found","message":"configuration file not found","path":'
-		json_string "$CONFIG_PATH"
-		printf '}\n'
+	# Read by the caller for the check as well.
+	OVERRIDE_BASE_FILE="$(override_base_file)"
+	if [ -z "$OVERRIDE_BASE_FILE" ]; then
+		json_error "config_not_found" "configuration file not found and the package default is missing"
 		return 1
 	fi
 	RUNTIME_JSON="$(input_value runtime "$INPUT")"
@@ -151,7 +167,7 @@ override_stage_from_input() {
 	fi
 	# max_files only means something next to a rotation type (the base may
 	# provide one); "never" has none.
-	BASE_ROTATION="$(yq -r '.log.rotation.type // "never"' "$CONFIG_PATH" 2>/dev/null || printf never)"
+	BASE_ROTATION="$(yq -r '.log.rotation.type // "never"' "$OVERRIDE_BASE_FILE" 2>/dev/null || printf never)"
 	if [ -z "$(override_state_get log_rotation_type)" ] &&
 		[ -n "$(override_state_get log_rotation_max_files)" ] &&
 		[ "$BASE_ROTATION" = "never" ]; then
@@ -184,12 +200,6 @@ emit_config_override_read() {
 	local V_WORKER_THREADS V_LOG_LEVEL V_LOG_FILE V_ROT_TYPE V_ROT_MAX V_LISTEN
 	local V_SSL_CERT V_SSL_KEY V_SSL_CA V_SSL_REQUIRE V_AUTH_USER V_AUTH_PASS V_CORS V_WEBUI_ROOT V_WEBUI_INDEX
 	load_settings
-	if [ ! -r "$CONFIG_PATH" ]; then
-		printf '{"ok":false,"code":"config_not_found","message":"configuration file not found","path":'
-		json_string "$CONFIG_PATH"
-		printf '}\n'
-		return 1
-	fi
 	if ! command -v yq >/dev/null 2>&1; then
 		json_error "yq_unavailable" "yq command not found"
 		return 1
@@ -212,12 +222,15 @@ emit_config_override_read() {
 	V_WEBUI_ROOT="$(uci_override_get api_http_webui_root)"
 	V_WEBUI_INDEX="$(uci_override_get api_http_webui_index)"
 	[ -z "$V_AUTH_PASS" ] || PASSWORD_SET=1
-	BASE_JSON="$(yq -o=json -I=0 '(.api.http = ((.api.http | select(tag == "!!str") | { "listen": . }) // .api.http)) | {"runtime": (.runtime // {}), "log": (.log // {}), "api": ((.api // {}) | del(.http.auth.password))}' "$CONFIG_PATH" 2>/dev/null)" ||
-		BASE_JSON='{}'
-	if [ "$(yq -o=json -I=0 '((.api.http.auth.password // "") != "")' "$CONFIG_PATH" 2>/dev/null)" = "true" ]; then
-		API_PASSWORD_SET=1
-	else
-		API_PASSWORD_SET=0
+	# Without a base config there is nothing to show or to inherit.
+	BASE_JSON='{}'
+	API_PASSWORD_SET=0
+	if [ -r "$CONFIG_PATH" ]; then
+		BASE_JSON="$(yq -o=json -I=0 '(.api.http = ((.api.http | select(tag == "!!str") | { "listen": . }) // .api.http)) | {"runtime": (.runtime // {}), "log": (.log // {}), "api": ((.api // {}) | del(.http.auth.password))}' "$CONFIG_PATH" 2>/dev/null)" ||
+			BASE_JSON='{}'
+		if [ "$(yq -o=json -I=0 '((.api.http.auth.password // "") != "")' "$CONFIG_PATH" 2>/dev/null)" = "true" ]; then
+			API_PASSWORD_SET=1
+		fi
 	fi
 
 	# "override": the raw option values, all strings, "" meaning inherit.
@@ -269,12 +282,12 @@ emit_config_override_read() {
 }
 
 emit_config_override_validate() {
-	local INPUT OUTPUT OVERRIDE_STATE_FILE
+	local INPUT OUTPUT OVERRIDE_STATE_FILE OVERRIDE_BASE_FILE
 	INPUT="$(cat)"
 	load_settings
 	trap 'override_discard_staging' EXIT
 	override_stage_from_input "$INPUT" || return 1
-	if OUTPUT="$(validate_config_file "$CONFIG_PATH")"; then
+	if OUTPUT="$(validate_config_file "$OVERRIDE_BASE_FILE")"; then
 		override_discard_staging
 		printf '{"ok":true,"message":'
 		json_string "${OUTPUT:-configuration is valid}"
@@ -285,7 +298,8 @@ emit_config_override_validate() {
 }
 
 emit_config_override_save() {
-	local INPUT BASE_MTIME RESTART OUTPUT RESTART_STATUS MESSAGE OVERRIDE_STATE_FILE
+	local INPUT BASE_MTIME RESTART OUTPUT RESTART_STATUS MESSAGE OVERRIDE_STATE_FILE OVERRIDE_BASE_FILE
+	local INSTALL_RC
 	INPUT="$(cat)"
 	BASE_MTIME="$(input_value base_mtime "$INPUT")"
 	RESTART="$(input_value restart "$INPUT")"
@@ -294,6 +308,21 @@ emit_config_override_save() {
 		json_error "config_conflict" "override configuration changed since it was loaded"
 		return 1
 	fi
+	# A missing base config is restored from the package default first, as a
+	# core install does, so saving does not depend on the file either.
+	INSTALL_RC=0
+	install_default_config_if_missing || INSTALL_RC=$?
+	case "$INSTALL_RC" in
+		0|1) ;;
+		2)
+			json_error "default_config_missing" "the default configuration template is missing"
+			return 1
+			;;
+		*)
+			json_error "default_config_failed" "failed to install the default configuration"
+			return 1
+			;;
+	esac
 	# From here on an unexpected exit must not leave staged options behind.
 	trap 'override_discard_staging' EXIT
 	override_stage_from_input "$INPUT" || return 1
@@ -316,6 +345,9 @@ emit_config_override_save() {
 	fi
 	if [ "$RESTART_STATUS" = "requested" ]; then
 		MESSAGE="overrides saved and service restarted"
+	fi
+	if [ "$INSTALL_RC" = "0" ]; then
+		MESSAGE="$MESSAGE; the missing configuration file was restored from the package default"
 	fi
 	printf '{"ok":true,"path":'
 	json_string "$UCI_CONFIG_FILE"

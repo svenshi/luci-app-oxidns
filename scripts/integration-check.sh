@@ -484,7 +484,8 @@ rm -f "$UNSAFE_UPLOAD"
 rm -rf "$UNSAFE_DIR"
 printf '%s' '{"content":""}' | root/usr/libexec/rpcd/luci.oxidns call config_validate | json_ok "v.ok === false && v.code === 'missing_content'"
 root/usr/libexec/rpcd/luci.oxidns call config_read | json_ok "v.ok === false && v.code === 'config_not_found'"
-root/usr/libexec/rpcd/luci.oxidns call config_override_read | json_ok "v.ok === false && v.code === 'config_not_found'"
+# Without a config file the Override page still loads: the base values are empty.
+root/usr/libexec/rpcd/luci.oxidns call config_override_read | json_ok "v.ok === true && JSON.stringify(v.base) === '{}' && v.api_password_set === false && v.override_password_set === false && v.override_count === '0'"
 root/usr/libexec/rpcd/luci.oxidns call settings_read | json_ok "v.ok === true && v.log_syslog === true && v.core_repository === 'svenshi/oxidns' && v.core_bundle === 'full' && v.download_proxy === '' && v.github_token === '' && v.download_proxy_set === false && v.github_token_set === false && Array.isArray(v.available_bundles) && !('api_base_url' in v) && !('config_path' in v)"
 printf '%s' '{"limit":"20"}' | root/usr/libexec/rpcd/luci.oxidns call logs_recent | json_ok "v.ok === true && v.source === 'logread' && Array.isArray(v.lines) && !('entries' in v)"
 
@@ -852,6 +853,35 @@ OVERRIDE_MTIME="$(backend call config_override_read </dev/null | node -e "consol
 override_save '{}' '{}' '{}' | json_ok "v.ok === true && v.override_count === '0'"
 ! grep -q '^oxidns.override' "$FAKE_UCI_STATE"
 yq -e '.api.http == "127.0.0.1:9088" and .runtime.worker_threads == 4' "$BACKEND_DIR/runtime.yaml" >/dev/null
+
+# The Override page does not depend on the config file: while it is missing
+# the page still loads, Validate checks against the package default without
+# writing it, and Save installs that default first.
+rm -f "$BACKEND_DIR/config.yaml"
+backend call config_override_read </dev/null |
+	json_ok "v.ok === true && JSON.stringify(v.base) === '{}' && v.api_password_set === false && v.override_count === '0'"
+printf '{"runtime":"{\\"worker_threads\\":2}","log":"{}","api":"{}"}' | backend call config_override_validate |
+	json_ok "v.ok === true && v.message === 'configuration is valid'"
+test ! -e "$BACKEND_DIR/config.yaml"
+! grep -q '^oxidns.override' "$FAKE_UCI_STATE"
+OVERRIDE_MTIME="$(backend call config_override_read </dev/null | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).mtime)")"
+override_save '{\"worker_threads\":2}' '{}' '{}' |
+	json_ok "v.ok === true && v.override_count === '1' && v.message.indexOf('restored from the package default') !== -1"
+cmp "$BACKEND_DIR/config.yaml" "$PWD/root/usr/share/oxidns/config.default.yaml"
+grep -Fqx 'oxidns.override.runtime_worker_threads=2' "$FAKE_UCI_STATE"
+yq -e '.runtime.worker_threads == 2' "$BACKEND_DIR/runtime.yaml" >/dev/null
+# Without the package default either there is nothing to check against, and
+# nothing is written or committed.
+rm -f "$BACKEND_DIR/config.yaml"
+OVERRIDE_MTIME="$(backend call config_override_read </dev/null | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).mtime)")"
+( export OXIDNS_DEFAULT_CONFIG_TEMPLATE="$BACKEND_DIR/missing.yaml"; printf '%s' '{"runtime":"{}","log":"{}","api":"{}"}' | backend call config_override_validate ) |
+	json_ok "v.ok === false && v.code === 'config_not_found'"
+( export OXIDNS_DEFAULT_CONFIG_TEMPLATE="$BACKEND_DIR/missing.yaml"; override_save '{}' '{}' '{}' ) |
+	json_ok "v.ok === false && v.code === 'default_config_missing'"
+test ! -e "$BACKEND_DIR/config.yaml"
+grep -Fqx 'oxidns.override.runtime_worker_threads=2' "$FAKE_UCI_STATE"
+OVERRIDE_MTIME="$(backend call config_override_read </dev/null | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).mtime)")"
+override_save '{}' '{}' '{}' | json_ok "v.ok === true && v.override_count === '0'"
 
 # Default config and WebUI files through the upload install path.
 printf '# user config\nlog:\n  level: warn\n' > "$BACKEND_DIR/config.yaml"
