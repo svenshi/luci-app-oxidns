@@ -1,12 +1,7 @@
 # rpcd library: GitHub release selection, digest verification and archive safety.
-# Sourced by luci.oxidns; never executed directly.
-# The SELECT_* outputs of select_release_asset are cross-module globals and are
-# deliberately not declared local.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# Sourced by luci.oxidns; never executed directly. The SELECT_* outputs of
+# select_release_asset are cross-module state declared in the entry file and
+# are deliberately not assigned local.
 
 sha256_file() {
 	sha256sum "$1" 2>/dev/null | awk '{ print $1 }'
@@ -121,10 +116,11 @@ valid_sha256() {
 	printf '%s' "$1" | grep -Eq '^[0-9a-fA-F]{64}$'
 }
 
-validate_safe_archive() {
-	local ARCHIVE
-	ARCHIVE="$1"
-	if ! tar -tzf "$ARCHIVE" | awk '
+# Reads archive member names (one per line) from stdin and fails on absolute
+# paths, parent references or empty path components. Shared by every archive
+# this app extracts; a backslash is an ordinary character in archive names.
+validate_archive_path_list() {
+	awk '
 		{
 			path = $0;
 			while (path ~ /^\.\//)
@@ -140,11 +136,20 @@ validate_safe_archive() {
 			}
 		}
 		END { exit bad ? 1 : 0 }
-	'; then
+	'
+}
+
+validate_safe_archive() {
+	local ARCHIVE LIST_FILE
+	ARCHIVE="$1"
+	LIST_FILE="$(mktemp "$TMP_ROOT/oxidns-archive-list.XXXXXX")"
+	if ! tar -tzf "$ARCHIVE" > "$LIST_FILE" 2>/dev/null || ! validate_archive_path_list < "$LIST_FILE"; then
+		rm -f "$LIST_FILE"
 		return 1
 	fi
+	rm -f "$LIST_FILE"
 
-	if ! tar -tvzf "$ARCHIVE" | awk '
+	if ! tar -tvzf "$ARCHIVE" 2>/dev/null | awk '
 		{
 			type = substr($0, 1, 1);
 			if (type != "-" && type != "d")
@@ -155,5 +160,22 @@ validate_safe_archive() {
 		return 1
 	fi
 
+	return 0
+}
+
+# Member-name check for zip archives (zipinfo mode). Returns 2 when unzip is
+# not installed; links are rejected after extraction by the caller.
+validate_safe_zip() {
+	local ARCHIVE LIST_FILE
+	ARCHIVE="$1"
+	if ! command -v unzip >/dev/null 2>&1; then
+		return 2
+	fi
+	LIST_FILE="$(mktemp "$TMP_ROOT/oxidns-archive-list.XXXXXX")"
+	if ! unzip -Z1 "$ARCHIVE" > "$LIST_FILE" 2>/dev/null || ! validate_archive_path_list < "$LIST_FILE"; then
+		rm -f "$LIST_FILE"
+		return 1
+	fi
+	rm -f "$LIST_FILE"
 	return 0
 }

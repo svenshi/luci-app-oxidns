@@ -1,14 +1,10 @@
 # rpcd library: logread access and log line JSON emission.
-# Sourced by luci.oxidns; never executed directly.
+# Sourced by luci.oxidns; never executed directly. The cross-module state
+# every lib may use is declared once, in the entry file.
 # Two syslog channels are exposed: "core" (oxidns[pid]:, the core's stdout
 # forwarded by procd) and "app" (luci-app-oxidns, this LuCI backend itself).
 # core_progress_log writes a separate temporary progress file and is not part
 # of either channel; it is read through the core_progress RPC on the Core page.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
 
 emit_log_lines_json() {
 	local SOURCE FILE CHANNEL SEP LINE
@@ -42,7 +38,7 @@ read_logread_logs() {
 	fi
 
 	# App log entries are sparse; scan a wider window so they are not tail'd
-	# away by core/progress chatter.
+	# away by core chatter.
 	SCAN_LIMIT="$((LIMIT * 4))"
 	if [ "$CHANNEL" = "app" ]; then
 		SCAN_LIMIT="$((LIMIT * 8))"

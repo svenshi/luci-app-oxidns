@@ -1,12 +1,8 @@
 # rpcd library: service control and init-script interaction.
-# Sourced by luci.oxidns; never executed directly.
+# Sourced by luci.oxidns; never executed directly. The cross-module state
+# every lib may use is declared once, in the entry file.
 # stop_service_and_wait is moved verbatim from 1367422 (issues.md #4); do not
 # alter its polling/timeout logic here.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
 
 init_script() {
 	printf '/etc/init.d/%s' "$SERVICE_NAME"
@@ -123,4 +119,43 @@ run_service() {
 		json_error "service_failed" "${MSG:-service action failed}"
 		return 1
 	fi
+}
+
+# Shared tail of the config, override and settings saves: restart the service
+# when the caller asked for it (RESTART is "true" or "1"). SUBJECT names the
+# saved thing in error messages. The outcome is left in RESTART_STATUS
+# ("requested" or "not_requested"); declare it local in the caller. Returns 1
+# after printing a JSON error when the restart could not be done.
+RESTART_STATUS=""
+restart_service_after_save() {
+	local RESTART SUBJECT INIT SERVICE_OUT MSG
+	RESTART="$1"
+	SUBJECT="$2"
+	RESTART_STATUS="not_requested"
+	if [ "$RESTART" != "true" ] && [ "$RESTART" != "1" ]; then
+		return 0
+	fi
+	if [ ! -x "$OXIDNS_BIN" ]; then
+		syslog_service_event "service restart skipped: OxiDNS core is not installed"
+		json_error "core_not_installed" "$SUBJECT saved; install the OxiDNS core before restarting the service"
+		return 1
+	fi
+	INIT="$(init_script)"
+	if [ ! -x "$INIT" ]; then
+		syslog_service_event "service restart failed: init script not found: $INIT"
+		json_error "service_unavailable" "$SUBJECT saved, but init script was not found"
+		return 1
+	fi
+	SERVICE_OUT="$(mktemp "$TMP_ROOT/oxidns-service.XXXXXX")"
+	if run_init_action "$INIT" restart >"$SERVICE_OUT" 2>&1; then
+		rm -f "$SERVICE_OUT"
+		syslog_service_event "service restart succeeded"
+		RESTART_STATUS="requested"
+		return 0
+	fi
+	MSG="$(read_error_detail_file "$SERVICE_OUT" 2>/dev/null || true)"
+	rm -f "$SERVICE_OUT"
+	syslog_service_event "service restart failed: $(printf '%.200s' "${MSG:-service restart failed}")"
+	json_error "service_restart_failed" "$SUBJECT saved, but service restart failed: ${MSG:-service restart failed}"
+	return 1
 }

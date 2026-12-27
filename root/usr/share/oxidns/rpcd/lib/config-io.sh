@@ -1,13 +1,28 @@
 # rpcd library: configuration read/validate/save and conflict handling.
-# Sourced by luci.oxidns; never executed directly.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# Sourced by luci.oxidns; never executed directly. The cross-module state
+# every lib may use is declared once, in the entry file.
 
+# Installs the package's default configuration when the base config does not
+# exist yet. The template lives under /usr/share and is copied, never moved,
+# so package upgrades cannot touch /etc/oxidns/config.yaml.
+#   0 installed, 1 a config already exists, 2 template missing, 3 copy failed
+install_default_config_if_missing() {
+	if [ -e "$CONFIG_PATH" ]; then
+		return 1
+	fi
+	if [ ! -r "$DEFAULT_CONFIG_TEMPLATE" ]; then
+		return 2
+	fi
+	mkdir -p "$(dirname "$CONFIG_PATH")" || return 3
+	cp "$DEFAULT_CONFIG_TEMPLATE" "$CONFIG_PATH" || return 3
+	return 0
+}
+
+# Runs `oxidns check` on what would actually run for a base config: the base
+# merged with the UCI overrides by the same renderer the init script uses.
+# Prints the checker output. Writes nothing outside TMP_ROOT.
 validate_config_file() {
-	local FILE RENDER_CONFIG RUNTIME_PREVIEW OUTPUT
+	local FILE RUNTIME_PREVIEW OUTPUT
 	FILE="$1"
 	load_settings
 	if [ ! -x "$OXIDNS_BIN" ]; then
@@ -15,21 +30,20 @@ validate_config_file() {
 		return 1
 	fi
 	mkdir -p "$WORKING_DIR"
-	RENDER_CONFIG="/usr/share/oxidns/render-runtime-config.sh"
 	if [ -x "$RENDER_CONFIG" ] && command -v yq >/dev/null 2>&1; then
-		# Validate what actually runs: base config + UCI overrides.
 		RUNTIME_PREVIEW="$(mktemp "$TMP_ROOT/oxidns-runtime-check.XXXXXX")"
-		if ! RUNTIME_CONFIG_PATH="$RUNTIME_PREVIEW" "$RENDER_CONFIG" "$FILE" >/dev/null 2>&1; then
-			rm -f "$RUNTIME_PREVIEW"
+		if ! RUNTIME_CONFIG_PATH="$RUNTIME_PREVIEW" RUNTIME_META_PATH="$RUNTIME_PREVIEW.meta" \
+			"$RENDER_CONFIG" "$FILE" >/dev/null 2>&1; then
+			rm -f "$RUNTIME_PREVIEW" "$RUNTIME_PREVIEW.meta"
 			printf 'failed to render runtime config'
 			return 1
 		fi
 		if OUTPUT="$("$OXIDNS_BIN" check -c "$RUNTIME_PREVIEW" -d "$WORKING_DIR" 2>&1)"; then
-			rm -f "$RUNTIME_PREVIEW"
+			rm -f "$RUNTIME_PREVIEW" "$RUNTIME_PREVIEW.meta"
 			printf '%s' "$OUTPUT"
 			return 0
 		fi
-		rm -f "$RUNTIME_PREVIEW"
+		rm -f "$RUNTIME_PREVIEW" "$RUNTIME_PREVIEW.meta"
 		printf '%s' "$OUTPUT"
 		return 1
 	fi
@@ -50,6 +64,8 @@ emit_config_read() {
 	json_string "$CONFIG_PATH"
 	printf ',"mtime":'
 	json_string "$(stat_mtime "$CONFIG_PATH")"
+	printf ',"override_count":'
+	json_string "$(override_option_count)"
 	printf ',"content":'
 	json_file_string "$CONFIG_PATH"
 	printf '}\n'
@@ -88,7 +104,6 @@ emit_config_validate() {
 
 emit_config_save() {
 	local INPUT CONTENT BASE_MTIME RESTART TMP_FILE OUTPUT RESTART_STATUS MESSAGE
-	local INIT SERVICE_OUT MSG
 	load_settings
 	INPUT="$(cat)"
 	CONTENT="$(input_value content "$INPUT")"
@@ -120,26 +135,12 @@ emit_config_save() {
 	fi
 	mv "$TMP_FILE" "$CONFIG_PATH"
 
-	RESTART_STATUS="not_requested"
 	MESSAGE="configuration saved"
-	if [ "$RESTART" = "true" ] || [ "$RESTART" = "1" ]; then
-		INIT="$(init_script)"
-		SERVICE_OUT="$(mktemp "$TMP_ROOT/oxidns-service.XXXXXX")"
-		if [ ! -x "$INIT" ]; then
-			rm -f "$SERVICE_OUT"
-			json_error "service_unavailable" "configuration saved, but init script was not found"
-			return 1
-		fi
-		if run_init_action "$INIT" restart >"$SERVICE_OUT" 2>&1; then
-			RESTART_STATUS="requested"
-			MESSAGE="configuration saved and service restarted"
-		else
-			MSG="$(read_error_detail_file "$SERVICE_OUT" 2>/dev/null || true)"
-			rm -f "$SERVICE_OUT"
-			json_error "service_restart_failed" "configuration saved, but service restart failed: ${MSG:-service restart failed}"
-			return 1
-		fi
-		rm -f "$SERVICE_OUT"
+	if ! restart_service_after_save "$RESTART" configuration; then
+		return 1
+	fi
+	if [ "$RESTART_STATUS" = "requested" ]; then
+		MESSAGE="configuration saved and service restarted"
 	fi
 
 	printf '{"ok":true,"path":'

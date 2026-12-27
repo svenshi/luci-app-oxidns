@@ -1,28 +1,8 @@
 # rpcd library: install the core from an uploaded archive or raw binary.
-# Sourced by luci.oxidns; never executed directly.
-# UPLOAD_PATH and CORE_TMP_DIR are cross-module globals and are deliberately
-# not declared local. Binary/WebUI installation uses the shared helpers from
-# core-install.sh so release and upload paths cannot drift apart.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
-
-upload_core_error() {
-	local ERROR_CODE ERROR_MESSAGE ERROR_STAGE ERROR_DETAIL
-	ERROR_CODE="$1"
-	ERROR_MESSAGE="$2"
-	ERROR_STAGE="${3:-}"
-	ERROR_DETAIL="${4:-}"
-	rm -rf "${CORE_TMP_DIR:-}" 2>/dev/null || true
-	[ -n "${UPLOAD_PATH:-}" ] && rm -f "$UPLOAD_PATH" 2>/dev/null || true
-	core_progress_log "error" "$ERROR_CODE: $ERROR_MESSAGE"
-	[ -n "$ERROR_STAGE" ] && core_progress_log "error" "stage=$ERROR_STAGE"
-	[ -n "$ERROR_DETAIL" ] && core_progress_log "error" "$ERROR_DETAIL"
-	json_detailed_error "$ERROR_CODE" "$ERROR_MESSAGE" "$ERROR_STAGE" "$ERROR_DETAIL"
-	return 1
-}
+# Sourced by luci.oxidns; never executed directly. UPLOAD_PATH and CORE_TMP_DIR
+# are cross-module state declared in the entry file and are deliberately not
+# assigned local. Binary/WebUI/default-config installation uses the shared
+# helpers from core-install.sh so release and upload paths cannot drift apart.
 
 valid_upload_path() {
 	case "$1" in
@@ -56,7 +36,7 @@ validate_uploaded_binary() {
 
 install_uploaded_core_from_unpack() {
 	local UPLOAD_KIND UNPACK_DIR HAS_WEBUI CONFIG_CHECK_OK CONFIG_CHECK_OUTPUT SERVICE_RESTART
-	local CONFIG_TMP SERVICE_WAS_RUNNING INIT SERVICE_OUT MSG BUILD_JSON VERSION BUNDLE
+	local SERVICE_WAS_RUNNING INIT SERVICE_OUT MSG BUILD_JSON VERSION BUNDLE
 	UPLOAD_KIND="$1"
 	UNPACK_DIR="$2"
 	HAS_WEBUI=0
@@ -65,25 +45,17 @@ install_uploaded_core_from_unpack() {
 	SERVICE_RESTART="not_requested"
 
 	if [ ! -f "$UNPACK_DIR/oxidns" ]; then
-		upload_core_error "uploaded_core_invalid" "uploaded archive does not contain an oxidns binary" "validate_uploaded_core" "expected file: oxidns"
+		core_operation_error "uploaded_core_invalid" "uploaded archive does not contain an oxidns binary" "validate_uploaded_core" "expected file: oxidns"
 		return 1
 	fi
 	core_progress_command "validate uploaded oxidns binary"
 	if ! validate_uploaded_binary "$UNPACK_DIR/oxidns"; then
-		upload_core_error "uploaded_core_invalid" "uploaded oxidns binary cannot report build-info" "validate_uploaded_core" "the uploaded binary either is not executable for this target or build-info failed"
+		core_operation_error "uploaded_core_invalid" "uploaded oxidns binary cannot report build-info" "validate_uploaded_core" "the uploaded binary either is not executable for this target or build-info failed"
 		return 1
 	fi
 	core_progress_log "success" "uploaded binary passed validation"
 
-	CONFIG_TMP=""
-	if [ ! -e "$CONFIG_PATH" ] && [ -f "$UNPACK_DIR/config.yaml" ]; then
-		CONFIG_TMP="$CORE_TMP_DIR/config.yaml.openwrt"
-		core_progress_command "adapt uploaded config.yaml for OpenWrt defaults"
-		if ! write_openwrt_default_config "$UNPACK_DIR/config.yaml" "$CONFIG_TMP"; then
-			upload_core_error "default_config_unsupported" "uploaded config.yaml cannot be adapted for OpenWrt defaults" "install_files" "config=$UNPACK_DIR/config.yaml"
-			return 1
-		fi
-	fi
+	prepare_install_files "$UNPACK_DIR" || return 1
 
 	SERVICE_WAS_RUNNING=0
 	if service_running; then SERVICE_WAS_RUNNING=1; fi
@@ -94,23 +66,18 @@ install_uploaded_core_from_unpack() {
 		if ! run_init_action "$INIT" stop >"$SERVICE_OUT" 2>&1; then
 			MSG="$(read_error_detail_file "$SERVICE_OUT" 2>/dev/null || true)"
 			rm -f "$SERVICE_OUT"
-			upload_core_error "service_stop_failed" "core was not replaced because the service could not be stopped" "stop_service" "${MSG:-service stop failed}"
+			core_operation_error "service_stop_failed" "core was not replaced because the service could not be stopped" "stop_service" "${MSG:-service stop failed}"
 			return 1
 		fi
 		rm -f "$SERVICE_OUT"
 	fi
 
 	install_core_binary "$UNPACK_DIR/oxidns"
-	if [ -d "$UNPACK_DIR/webui" ]; then
-		install_webui_dir "$UNPACK_DIR/webui"
+	if [ -n "$WEBUI_STAGED_DIR" ]; then
+		install_webui_dir "$WEBUI_STAGED_DIR"
 		HAS_WEBUI=1
 	fi
-
-	if [ -n "$CONFIG_TMP" ]; then
-		core_progress_command "install default config to $CONFIG_PATH"
-		mkdir -p "$(dirname "$CONFIG_PATH")"
-		mv "$CONFIG_TMP" "$CONFIG_PATH"
-	elif [ -f "$UNPACK_DIR/config.yaml" ]; then
+	if [ -f "$UNPACK_DIR/config.yaml" ]; then
 		core_progress_command "copy config example to $WORKING_DIR/config.yaml.example"
 		cp "$UNPACK_DIR/config.yaml" "$WORKING_DIR/config.yaml.example" 2>/dev/null || true
 	fi
@@ -138,7 +105,7 @@ install_uploaded_core_from_unpack() {
 		else
 			MSG="$(read_error_detail_file "$SERVICE_OUT" 2>/dev/null || true)"
 			rm -f "$SERVICE_OUT"
-			upload_core_error "service_restart_failed" "core installed, but service restart failed" "restart_service" "${MSG:-service restart failed}"
+			core_operation_error "service_restart_failed" "core installed, but service restart failed" "restart_service" "${MSG:-service restart failed}"
 			return 1
 		fi
 		rm -f "$SERVICE_OUT"
@@ -192,7 +159,7 @@ emit_core_upload_install_locked() {
 	core_progress_command "tar -tzf $UPLOAD_PATH"
 	if tar -tzf "$UPLOAD_PATH" >/dev/null 2>&1; then
 		if ! validate_safe_archive "$UPLOAD_PATH"; then
-			upload_core_error "uploaded_archive_unsafe" "uploaded archive contains unsafe paths or links" "validate_archive" "archive=$UPLOAD_PATH"
+			core_operation_error "uploaded_archive_unsafe" "uploaded archive contains unsafe paths or links" "validate_archive" "archive=$UPLOAD_PATH"
 			return 1
 		fi
 		TAR_OUT="$(mktemp "$TMP_ROOT/oxidns-upload-tar.XXXXXX")"
@@ -200,7 +167,7 @@ emit_core_upload_install_locked() {
 		if ! tar -xzf "$UPLOAD_PATH" -C "$UNPACK_DIR" >"$TAR_OUT" 2>&1; then
 			TAR_DETAIL="$(read_error_detail_file "$TAR_OUT" 2>/dev/null || true)"
 			rm -f "$TAR_OUT"
-			upload_core_error "uploaded_archive_unpack_failed" "failed to unpack uploaded OxiDNS archive" "unpack_archive" "${TAR_DETAIL:-tar extraction failed}"
+			core_operation_error "uploaded_archive_unpack_failed" "failed to unpack uploaded OxiDNS archive" "unpack_archive" "${TAR_DETAIL:-tar extraction failed}"
 			return 1
 		fi
 		rm -f "$TAR_OUT"

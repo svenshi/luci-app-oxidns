@@ -1,10 +1,6 @@
 # rpcd library: remove the installed core and optionally its config/workdir.
-# Sourced by luci.oxidns; never executed directly.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# Sourced by luci.oxidns; never executed directly. The cross-module state
+# every lib may use is declared once, in the entry file.
 
 emit_core_remove_locked() {
 	local INPUT REMOVE_CONFIG REMOVE_WORKDIR CONFIG_REMOVED WORKDIR_REMOVED CONFIG_BACKUP INIT UPGRADE_WEBUI_PATH

@@ -1,0 +1,53 @@
+# OxiDNS default configuration for OpenWrt.
+#
+# luci-app-oxidns copies this template to /etc/oxidns/config.yaml when that
+# file does not exist yet, and never modifies the copy afterwards. Edit the
+# file in the Configuration page; runtime/log/api values can also be
+# overridden without editing it (see the Override page).
+#
+# See full documentation at:
+# https://oxidns.org
+
+log:
+  level: info
+
+# Management API (optional). Whether the WebUI block takes effect is decided
+# by Settings > WebUI; API routes are served under /api/*.
+api:
+  http:
+    listen: "0.0.0.0:9199"
+    # auth:
+    #   type: basic
+    #   username: admin
+    #   password: secret
+    # Static WebUI directory installed by luci-app-oxidns.
+    webui:
+      root: "/usr/share/oxidns/webui"
+
+plugins:
+  # Forward to upstream DNS servers
+  - tag: forward
+    type: forward
+    args:
+      upstreams:
+        - addr: "223.5.5.5"
+
+  - tag: main_sequence
+    type: sequence
+    args:
+      - exec: $forward
+      - exec: accept
+
+  # UDP server listening on :5335
+  - tag: udp_server
+    type: udp_server
+    args:
+      entry: main_sequence
+      listen: ":5335"
+
+  # TCP server listening on :5335
+  - tag: tcp_server
+    type: tcp_server
+    args:
+      entry: main_sequence
+      listen: ":5335"

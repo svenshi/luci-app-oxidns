@@ -1,12 +1,32 @@
 # rpcd library: OpenWrt architecture to OxiDNS Rust target mapping.
-# Sourced by luci.oxidns; never executed directly.
-# TARGETS_FILE (main-file constant, honors the OXIDNS_TARGETS_FILE env override)
-# is read here; it is not a cross-module state variable.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# Sourced by luci.oxidns; never executed directly. TARGETS_FILE (entry-file
+# constant, honors the OXIDNS_TARGETS_FILE env override) is read here; the
+# cross-module state every lib may use is declared once, in the entry file.
+
+# Bundles published for a Rust target, per targets.json (schema 2). Every
+# bundle is considered available when the file or the target has no list.
+bundles_for_rust_target() {
+	local RUST_TARGET BUNDLES
+	RUST_TARGET="$1"
+	BUNDLES=""
+	if [ -r "$TARGETS_FILE" ] && command -v yq >/dev/null 2>&1; then
+		BUNDLES="$(RUST_TARGET="$RUST_TARGET" yq -r '.targets[] | select(.rust_target == strenv(RUST_TARGET)) | (.bundles // []) | join(" ")' "$TARGETS_FILE" 2>/dev/null | sed -n '1p' || true)"
+	fi
+	[ -n "$BUNDLES" ] || BUNDLES="full standard minimal"
+	printf '%s' "$BUNDLES"
+}
+
+bundle_available_for_target() {
+	local BUNDLE RUST_TARGET
+	BUNDLE="$1"
+	RUST_TARGET="$2"
+	case " $(bundles_for_rust_target "$RUST_TARGET") " in
+		*" $BUNDLE "*)
+			return 0
+			;;
+	esac
+	return 1
+}
 
 detect_rust_target_from_file() {
 	local TARGET_FILE ARCH

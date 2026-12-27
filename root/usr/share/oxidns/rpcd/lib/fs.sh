@@ -1,9 +1,6 @@
-# rpcd library: filesystem stat helpers. Sourced by luci.oxidns; never executed directly.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# rpcd library: filesystem stat helpers.
+# Sourced by luci.oxidns; never executed directly. The cross-module state
+# every lib may use is declared once, in the entry file.
 
 stat_mtime() {
 	stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || printf ''

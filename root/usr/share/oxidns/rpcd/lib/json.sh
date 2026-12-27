@@ -1,9 +1,6 @@
-# rpcd library: JSON construction and input parsing. Sourced by luci.oxidns; never executed directly.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# rpcd library: JSON construction and input parsing.
+# Sourced by luci.oxidns; never executed directly. The cross-module state
+# every lib may use is declared once, in the entry file.
 
 json_escape_stream() {
 	awk 'BEGIN { ORS = "" }
@@ -108,6 +105,19 @@ json_field_string() {
 	VALUE="$2"
 	printf '"%s":' "$NAME"
 	json_string "$VALUE"
+}
+
+# A JSON array of the string arguments.
+json_string_array() {
+	local SEP ITEM
+	SEP=""
+	printf '['
+	for ITEM in "$@"; do
+		printf '%s' "$SEP"
+		json_string "$ITEM"
+		SEP=","
+	done
+	printf ']'
 }
 
 input_value() {

@@ -1,59 +1,6 @@
-# rpcd library: runtime status and LAN address discovery.
-# Sourced by luci.oxidns; never executed directly.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
-
-valid_ipv4() {
-	printf '%s' "$1" | awk -F. '
-		NF != 4 { exit 1 }
-		{
-			for (i = 1; i <= 4; i++) {
-				if ($i !~ /^[0-9]+$/ || $i < 0 || $i > 255)
-					exit 1;
-			}
-		}
-	'
-}
-
-lan_ipv4_from_uci() {
-	local LAN_IP
-	command -v uci >/dev/null 2>&1 || return 1
-	LAN_IP="$(uci -q get network.lan.ipaddr 2>/dev/null || true)"
-	if valid_ipv4 "$LAN_IP"; then
-		printf '%s' "$LAN_IP"
-		return 0
-	fi
-	return 1
-}
-
-lan_ipv4_from_interface() {
-	local IFACE
-	IFACE="${1:-br-lan}"
-	command -v ip >/dev/null 2>&1 || return 1
-	ip -4 addr show dev "$IFACE" 2>/dev/null | awk '
-		/ inet / {
-			addr = $2;
-			sub(/\/.*/, "", addr);
-			print addr;
-			exit;
-		}
-	'
-}
-
-default_api_listen() {
-	local LAN_IP
-	LAN_IP="$(lan_ipv4_from_uci 2>/dev/null || true)"
-	if [ -z "$LAN_IP" ]; then
-		LAN_IP="$(lan_ipv4_from_interface br-lan 2>/dev/null || true)"
-	fi
-	if ! valid_ipv4 "$LAN_IP"; then
-		LAN_IP="0.0.0.0"
-	fi
-	printf '%s:9199' "$LAN_IP"
-}
+# rpcd library: runtime status.
+# Sourced by luci.oxidns; never executed directly. The cross-module state
+# every lib may use is declared once, in the entry file.
 
 build_info_json() {
 	if [ -x "$OXIDNS_BIN" ]; then
@@ -61,9 +8,37 @@ build_info_json() {
 	fi
 }
 
+# Number of override options present in oxidns.override (staged ones count,
+# uci show includes uncommitted changes).
+override_option_count() {
+	local COUNT
+	COUNT=0
+	if command -v uci >/dev/null 2>&1; then
+		COUNT="$(uci -q show oxidns.override 2>/dev/null | grep -c '^oxidns\.override\.[A-Za-z0-9_]*=' || true)"
+		case "$COUNT" in
+			''|*[!0-9]*) COUNT=0 ;;
+		esac
+	fi
+	printf '%s' "$COUNT"
+}
+
+# True when the installed core is one of the official bundles and differs
+# from the bundle selected in settings, so a repair reinstall would change it.
+# A custom build (uploaded) is never reported as a mismatch.
+bundle_is_mismatched() {
+	local INSTALLED="$1"
+	local WANTED="$2"
+	case "$INSTALLED" in
+		full|standard|minimal) ;;
+		*) return 1 ;;
+	esac
+	[ "$INSTALLED" != "$WANTED" ]
+}
+
 emit_status() {
 	local ENABLED RUNNING CORE_INSTALLED WEBUI_INSTALLED WEBUI_LOCAL_ONLY WEBUI_WILDCARD
 	local BUILD_JSON CORE_VERSION CORE_BUNDLE_VALUE CORE_TARGET WEBUI_URL WEBUI_LISTEN WEBUI_HOST
+	local BUNDLE_MISMATCH OVERRIDE_COUNT WEBUI_CUSTOM_URL_SET
 	load_settings
 	ENABLED=0
 	RUNNING=0
@@ -71,18 +46,24 @@ emit_status() {
 	WEBUI_INSTALLED=0
 	WEBUI_LOCAL_ONLY=0
 	WEBUI_WILDCARD=0
+	BUNDLE_MISMATCH=0
+	WEBUI_CUSTOM_URL_SET=0
 	BUILD_JSON="$(build_info_json)"
 	CORE_VERSION="$(json_value_from_string version "$BUILD_JSON")"
 	CORE_BUNDLE_VALUE="$(json_value_from_string bundle "$BUILD_JSON")"
 	CORE_TARGET="$(detect_rust_target 2>/dev/null || printf unknown)"
-	WEBUI_URL="$(webui_url_from_config 2>/dev/null || true)"
-	WEBUI_LISTEN="$(config_api_listen 2>/dev/null || true)"
-	WEBUI_HOST="$(listen_host_from_config 2>/dev/null || true)"
+	# The last rendered runtime config decides where the WebUI is served.
+	WEBUI_LISTEN="$(runtime_meta_value api_listen)"
+	WEBUI_HOST="$(listen_host "$WEBUI_LISTEN" 2>/dev/null || true)"
+	WEBUI_URL="$(webui_url_for_listen "$WEBUI_LISTEN" 2>/dev/null || true)"
 
 	if [ -x "$OXIDNS_BIN" ]; then CORE_INSTALLED=1; fi
 	if [ -d "$WEBUI_DIR" ]; then WEBUI_INSTALLED=1; fi
 	if is_loopback_host "$WEBUI_HOST"; then WEBUI_LOCAL_ONLY=1; fi
 	if is_wildcard_host "$WEBUI_HOST"; then WEBUI_WILDCARD=1; fi
+	if bundle_is_mismatched "$CORE_BUNDLE_VALUE" "$CORE_BUNDLE"; then BUNDLE_MISMATCH=1; fi
+	if [ -n "$WEBUI_CUSTOM_URL" ]; then WEBUI_CUSTOM_URL_SET=1; fi
+	OVERRIDE_COUNT="$(override_option_count)"
 	if service_enabled; then ENABLED=1; fi
 	if service_running; then RUNNING=1; fi
 
@@ -97,6 +78,8 @@ emit_status() {
 	json_string "$CORE_BUNDLE_VALUE"
 	printf ',"target":'
 	json_string "$CORE_TARGET"
+	printf ',"bundle_mismatch":'
+	json_bool "$BUNDLE_MISMATCH"
 	printf ',"binary_path":'
 	json_string "$OXIDNS_BIN"
 	printf '}'
@@ -108,6 +91,7 @@ emit_status() {
 	json_string "$RUNTIME_CONFIG_PATH"
 	printf ',"working_dir":'
 	json_string "$WORKING_DIR"
+	printf ',"override_count":%s' "$OVERRIDE_COUNT"
 	printf ',"service_status":{"running":'
 	json_bool "$RUNNING"
 	printf ',"enabled":'
@@ -117,6 +101,12 @@ emit_status() {
 	printf '}'
 	printf ',"webui":{"installed":'
 	json_bool "$WEBUI_INSTALLED"
+	printf ',"enabled":'
+	json_bool "$WEBUI_ENABLED"
+	printf ',"source":'
+	json_string "$WEBUI_SOURCE"
+	printf ',"custom_url_set":'
+	json_bool "$WEBUI_CUSTOM_URL_SET"
 	printf ',"url":'
 	json_string "$WEBUI_URL"
 	printf ',"listen":'

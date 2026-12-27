@@ -1,11 +1,7 @@
 # rpcd library: progress log and core-operation lock management.
-# Sourced by luci.oxidns; never executed directly. TMP_ROOT comes from the
-# main file; CORE_* below are module-private state, not cross-module globals.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# Sourced by luci.oxidns; never executed directly. TMP_ROOT and the
+# cross-module state are declared in the entry file; CORE_* below are
+# module-private.
 
 CORE_PROGRESS_DIR="$TMP_ROOT/luci-oxidns"
 CORE_PROGRESS_LOG="$CORE_PROGRESS_DIR/core-progress.log"
@@ -123,6 +119,24 @@ run_with_core_lock() {
 	release_core_lock
 	trap - EXIT HUP INT TERM
 	return "$CORE_ACTION_RC"
+}
+
+# Ends a failed core operation: drops the operation's temporary files and any
+# pending upload, records the failure in the progress log and prints the JSON
+# error. Always returns 1.
+core_operation_error() {
+	local ERROR_CODE ERROR_MESSAGE ERROR_STAGE ERROR_DETAIL
+	ERROR_CODE="$1"
+	ERROR_MESSAGE="$2"
+	ERROR_STAGE="${3:-}"
+	ERROR_DETAIL="${4:-}"
+	rm -rf "${CORE_TMP_DIR:-}" 2>/dev/null || true
+	[ -z "${UPLOAD_PATH:-}" ] || rm -f "$UPLOAD_PATH" 2>/dev/null || true
+	core_progress_log "error" "$ERROR_CODE: $ERROR_MESSAGE"
+	[ -z "$ERROR_STAGE" ] || core_progress_log "error" "stage=$ERROR_STAGE"
+	[ -z "$ERROR_DETAIL" ] || core_progress_log "error" "$ERROR_DETAIL"
+	json_detailed_error "$ERROR_CODE" "$ERROR_MESSAGE" "$ERROR_STAGE" "$ERROR_DETAIL"
+	return 1
 }
 
 emit_core_progress() {

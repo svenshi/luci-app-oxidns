@@ -1,12 +1,7 @@
 # rpcd library: download transports, error capture and progress reporting.
-# Sourced by luci.oxidns; never executed directly.
-# DOWNLOAD_ERROR / DOWNLOAD_RC are the cross-module download outputs; they are
-# deliberately not declared local so callers can inspect them.
-# Cross-module globals (the only allowed implicit contract):
-#   load_settings: CONFIG_PATH WORKING_DIR SERVICE_NAME CORE_REPOSITORY CORE_BUNDLE LOG_SYSLOG DOWNLOAD_PROXY GITHUB_TOKEN
-#   download:      DOWNLOAD_ERROR DOWNLOAD_RC
-#   archive:       SELECT_TAG SELECT_ASSET_NAME SELECT_URL SELECT_SHA256 SELECT_SIZE
-#   core ops:      CORE_TMP_DIR UPLOAD_PATH
+# Sourced by luci.oxidns; never executed directly. DOWNLOAD_ERROR and
+# DOWNLOAD_RC are the cross-module download outputs, declared in the entry
+# file and deliberately not assigned local so callers can inspect them.
 
 read_error_detail_file() {
 	local DETAIL_FILE
@@ -80,42 +75,85 @@ run_download_command() {
 	return "$DOWNLOAD_CMD_RC"
 }
 
-download_file() {
-	local URL OUT
-	URL="$1"
-	OUT="$2"
+# The command line shown in the progress log; secrets are never spelled out.
+download_display() {
+	local TOOL USE_TOKEN OUT URL PROXY_PART AUTH_PART
+	TOOL="$1"
+	USE_TOKEN="$2"
+	OUT="$3"
+	URL="$4"
+	PROXY_PART=""
+	AUTH_PART=""
+	[ -z "$DOWNLOAD_PROXY" ] || PROXY_PART=" --proxy [configured]"
+	if [ "$USE_TOKEN" = "1" ] && [ -n "$GITHUB_TOKEN" ]; then
+		AUTH_PART=" -H 'Authorization: Bearer [redacted]'"
+	fi
+	case "$TOOL" in
+		curl)
+			printf "curl -fsSL%s -H 'User-Agent: luci-app-oxidns'%s -o %s %s" "$PROXY_PART" "$AUTH_PART" "$OUT" "$URL"
+			;;
+		uclient-fetch)
+			printf "uclient-fetch -O %s --header='User-Agent: luci-app-oxidns'%s %s" "$OUT" "$AUTH_PART" "$URL"
+			;;
+		wget)
+			printf "wget --header='User-Agent: luci-app-oxidns'%s -O %s %s" "$AUTH_PART" "$OUT" "$URL"
+			;;
+	esac
+}
+
+download_file_with_auth() {
+	local USE_TOKEN URL OUT
+	USE_TOKEN="$1"
+	URL="$2"
+	OUT="$3"
 	DOWNLOAD_ERROR=""
 	DOWNLOAD_RC=""
 	if command -v curl >/dev/null 2>&1; then
+		set -- -fsSL
 		if [ -n "$DOWNLOAD_PROXY" ]; then
-			if [ -n "$GITHUB_TOKEN" ]; then
-				run_download_command curl "curl -fsSL --proxy [configured] -H 'User-Agent: luci-app-oxidns' -H 'Authorization: Bearer [redacted]' -o $OUT $URL" "$OUT" curl -fsSL --proxy "$DOWNLOAD_PROXY" -H "User-Agent: luci-app-oxidns" -H "Authorization: Bearer $GITHUB_TOKEN" -o "$OUT" "$URL"
-			else
-				run_download_command curl "curl -fsSL --proxy [configured] -H 'User-Agent: luci-app-oxidns' -o $OUT $URL" "$OUT" curl -fsSL --proxy "$DOWNLOAD_PROXY" -H "User-Agent: luci-app-oxidns" -o "$OUT" "$URL"
-			fi
-		elif [ -n "$GITHUB_TOKEN" ]; then
-			run_download_command curl "curl -fsSL -H 'User-Agent: luci-app-oxidns' -H 'Authorization: Bearer [redacted]' -o $OUT $URL" "$OUT" curl -fsSL -H "User-Agent: luci-app-oxidns" -H "Authorization: Bearer $GITHUB_TOKEN" -o "$OUT" "$URL"
-		else
-			run_download_command curl "curl -fsSL -H 'User-Agent: luci-app-oxidns' -o $OUT $URL" "$OUT" curl -fsSL -H "User-Agent: luci-app-oxidns" -o "$OUT" "$URL"
+			set -- "$@" --proxy "$DOWNLOAD_PROXY"
 		fi
-	elif command -v uclient-fetch >/dev/null 2>&1; then
-		if [ -n "$GITHUB_TOKEN" ]; then
-			run_download_command uclient-fetch "uclient-fetch -O $OUT --header='User-Agent: luci-app-oxidns' --header='Authorization: Bearer [redacted]' $URL" "$OUT" uclient-fetch -O "$OUT" --header="User-Agent: luci-app-oxidns" --header="Authorization: Bearer $GITHUB_TOKEN" "$URL"
-		else
-			run_download_command uclient-fetch "uclient-fetch -O $OUT --header='User-Agent: luci-app-oxidns' $URL" "$OUT" uclient-fetch -O "$OUT" --header="User-Agent: luci-app-oxidns" "$URL"
+		set -- "$@" -H "User-Agent: luci-app-oxidns"
+		if [ "$USE_TOKEN" = "1" ] && [ -n "$GITHUB_TOKEN" ]; then
+			set -- "$@" -H "Authorization: Bearer $GITHUB_TOKEN"
 		fi
-	elif command -v wget >/dev/null 2>&1; then
-		if [ -n "$GITHUB_TOKEN" ]; then
-			run_download_command wget "wget --header='User-Agent: luci-app-oxidns' --header='Authorization: Bearer [redacted]' -O $OUT $URL" "$OUT" wget --header="User-Agent: luci-app-oxidns" --header="Authorization: Bearer $GITHUB_TOKEN" -O "$OUT" "$URL"
-		else
-			run_download_command wget "wget --header='User-Agent: luci-app-oxidns' -O $OUT $URL" "$OUT" wget --header="User-Agent: luci-app-oxidns" -O "$OUT" "$URL"
-		fi
-	else
-		DOWNLOAD_RC=127
-		DOWNLOAD_ERROR="none of curl, uclient-fetch, or wget is installed"
-		core_progress_log "error" "$DOWNLOAD_ERROR"
-		return 1
+		set -- "$@" -o "$OUT" "$URL"
+		run_download_command curl "$(download_display curl "$USE_TOKEN" "$OUT" "$URL")" "$OUT" curl "$@"
+		return $?
 	fi
+	if command -v uclient-fetch >/dev/null 2>&1; then
+		set -- -O "$OUT" --header="User-Agent: luci-app-oxidns"
+		if [ "$USE_TOKEN" = "1" ] && [ -n "$GITHUB_TOKEN" ]; then
+			set -- "$@" --header="Authorization: Bearer $GITHUB_TOKEN"
+		fi
+		set -- "$@" "$URL"
+		run_download_command uclient-fetch "$(download_display uclient-fetch "$USE_TOKEN" "$OUT" "$URL")" "$OUT" uclient-fetch "$@"
+		return $?
+	fi
+	if command -v wget >/dev/null 2>&1; then
+		set -- --header="User-Agent: luci-app-oxidns"
+		if [ "$USE_TOKEN" = "1" ] && [ -n "$GITHUB_TOKEN" ]; then
+			set -- "$@" --header="Authorization: Bearer $GITHUB_TOKEN"
+		fi
+		set -- "$@" -O "$OUT" "$URL"
+		run_download_command wget "$(download_display wget "$USE_TOKEN" "$OUT" "$URL")" "$OUT" wget "$@"
+		return $?
+	fi
+	DOWNLOAD_RC=127
+	DOWNLOAD_ERROR="none of curl, uclient-fetch, or wget is installed"
+	core_progress_log "error" "$DOWNLOAD_ERROR"
+	return 1
+}
+
+# Fetches a GitHub release resource with the configured token and proxy.
+download_file() {
+	download_file_with_auth 1 "$@"
+}
+
+# Fetches a user-supplied address (the custom WebUI archive). The GitHub
+# token is never sent to it; the download proxy still applies.
+download_file_public() {
+	download_file_with_auth 0 "$@"
 }
 
 require_download_transport() {
