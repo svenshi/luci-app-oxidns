@@ -22,6 +22,7 @@ define Package/luci-app-oxidns/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT:-}" ] && exit 0
 /usr/share/oxidns/migrate-legacy-config-path.sh >/dev/null 2>&1 || true
+/usr/share/oxidns/install-default-config.sh >/dev/null 2>&1 || true
 rm -f /tmp/luci-indexcache* 2>/dev/null || true
 rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
 if [ -d /www/luci-static/resources/view/oxidns ]; then

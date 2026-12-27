@@ -54,6 +54,33 @@ tar_nested_member_contains() {
 	return 1
 }
 
+# Prints one member of a tar.gz that is itself a member of an ipk.
+tar_nested_member_text() {
+	outer="$1"
+	inner="$2"
+	member="$3"
+	nested="$(mktemp "${TMPDIR:-/tmp}/luci-app-oxidns-nested.XXXXXX")"
+	if ! tar -xOf "$outer" "$inner" > "$nested" 2>/dev/null &&
+		! tar -xOf "$outer" "./$inner" > "$nested" 2>/dev/null; then
+		rm -f "$nested"
+		return 1
+	fi
+	# GNU tar keeps the ./ prefix of members created from a directory.
+	if ! tar -xOzf "$nested" "$member" 2>/dev/null && ! tar -xOzf "$nested" "./$member" 2>/dev/null; then
+		rc=1
+	else
+		rc=0
+	fi
+	rm -f "$nested"
+	return "$rc"
+}
+
+# Succeeds when the postinst on stdin runs the migration before installing the
+# package default, so a migrated config wins over the default.
+postinst_installs_default_after_migration() {
+	awk '/migrate-legacy-config-path\.sh/ { migrate = NR } /install-default-config\.sh/ { install = NR } END { exit (migrate && install && migrate < install) ? 0 : 1 }'
+}
+
 apk_data_has_checksum() {
 	gzip -dc "$1" | grep -q 'APK-TOOLS.checksum.SHA1='
 }
@@ -1129,6 +1156,24 @@ run_migrate
 test ! -s "$MIGRATE_DIR/uci"
 rm -rf "$MIGRATE_DIR"
 
+# Default config helper, also run from postinst: the package template is
+# copied only while the config is missing; an existing file is never touched.
+DEFAULT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/oxidns-default-config.XXXXXX")"
+run_install_default() {
+	OXIDNS_CONFIG_PATH="$DEFAULT_DIR/etc/oxidns/config.yaml" OXIDNS_DEFAULT_CONFIG_TEMPLATE="$PWD/root/usr/share/oxidns/config.default.yaml" \
+		sh root/usr/share/oxidns/install-default-config.sh
+}
+run_install_default
+cmp "$DEFAULT_DIR/etc/oxidns/config.yaml" "$PWD/root/usr/share/oxidns/config.default.yaml"
+printf 'user config\n' > "$DEFAULT_DIR/etc/oxidns/config.yaml"
+run_install_default
+test "$(cat "$DEFAULT_DIR/etc/oxidns/config.yaml")" = 'user config'
+rm "$DEFAULT_DIR/etc/oxidns/config.yaml"
+OXIDNS_CONFIG_PATH="$DEFAULT_DIR/etc/oxidns/config.yaml" OXIDNS_DEFAULT_CONFIG_TEMPLATE="$DEFAULT_DIR/missing.yaml" \
+	sh root/usr/share/oxidns/install-default-config.sh
+test ! -e "$DEFAULT_DIR/etc/oxidns/config.yaml"
+rm -rf "$DEFAULT_DIR"
+
 DIST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/luci-app-oxidns-dist.XXXXXX")"
 scripts/build-luci-package.sh 0.1.0 "$DIST_DIR" >/dev/null
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz
@@ -1138,12 +1183,16 @@ tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.g
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz conffiles
 tar_nested_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz '^/etc/config/oxidns$'
 tar_nested_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz 'migrate-legacy-config-path.sh'
+tar_nested_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz 'install-default-config.sh'
 tar_nested_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz '^Depends: .*unzip$'
-# Both packaging paths carry the same upgrade migration and cache refresh.
-node -e "const fs=require('fs');const makefile=fs.readFileSync('Makefile','utf8');for (const needle of ['+unzip','/etc/config/oxidns','migrate-legacy-config-path.sh','rm -f /tmp/luci-indexcache*']) if (!makefile.includes(needle)) { console.error('Makefile lacks: ' + needle); process.exit(1); }"
+# Both packaging paths carry the same upgrade migration, default config install and cache refresh.
+node -e "const fs=require('fs');const makefile=fs.readFileSync('Makefile','utf8');for (const needle of ['+unzip','/etc/config/oxidns','migrate-legacy-config-path.sh','install-default-config.sh','rm -f /tmp/luci-indexcache*']) if (!makefile.includes(needle)) { console.error('Makefile lacks: ' + needle); process.exit(1); }"
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz etc/init.d/oxidns
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz usr/share/oxidns/config.default.yaml
 tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz usr/share/oxidns/migrate-legacy-config-path.sh
+tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz usr/share/oxidns/install-default-config.sh
+# The migration runs before the default is installed, so a migrated config wins.
+tar_nested_member_text "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" control.tar.gz postinst | postinst_installs_default_after_migration
 for lib in fs json redact paths target yaml settings progress download service archive config-io config-override status logs webui core-install core-upload core-remove; do
 	tar_nested_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.ipk" data.tar.gz "usr/share/oxidns/rpcd/lib/$lib.sh"
 done
@@ -1163,12 +1212,17 @@ for lib in fs json redact paths target yaml settings progress download service a
 	tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" "usr/share/oxidns/rpcd/lib/$lib.sh"
 done
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" etc/init.d/oxidns
+tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" usr/share/oxidns/install-default-config.sh
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-install
 tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-install 'migrate-legacy-config-path.sh'
+tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-install 'install-default-config.sh'
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-upgrade
 tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-upgrade 'migrate-legacy-config-path.sh'
+tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-upgrade 'install-default-config.sh'
+tar -xOzf "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-install 2>/dev/null | postinst_installs_default_after_migration
 tar_has_member "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-deinstall
 ! tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-deinstall 'migrate-legacy-config-path.sh'
+! tar_member_contains "$DIST_DIR/luci-app-oxidns_0.1.0-r1_all.apk" .post-deinstall 'install-default-config.sh'
 
 for locale in zh-cn ru; do
 	package="luci-i18n-oxidns-$locale"

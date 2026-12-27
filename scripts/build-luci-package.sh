@@ -121,6 +121,7 @@ write_postinst_script() {
 #!/bin/sh
 [ -n "${IPKG_INSTROOT:-}" ] && exit 0
 /usr/share/oxidns/migrate-legacy-config-path.sh >/dev/null 2>&1 || true
+/usr/share/oxidns/install-default-config.sh >/dev/null 2>&1 || true
 EOF
 	write_luci_cache_refresh >> "$out"
 	chmod 755 "$out"
@@ -196,6 +197,9 @@ if [ -f "$DATA_DIR/usr/share/oxidns/render-runtime-config.sh" ]; then
 fi
 if [ -f "$DATA_DIR/usr/share/oxidns/migrate-legacy-config-path.sh" ]; then
 	chmod 755 "$DATA_DIR/usr/share/oxidns/migrate-legacy-config-path.sh"
+fi
+if [ -f "$DATA_DIR/usr/share/oxidns/install-default-config.sh" ]; then
+	chmod 755 "$DATA_DIR/usr/share/oxidns/install-default-config.sh"
 fi
 write_postinst_script "$CONTROL_DIR/postinst"
 write_postrm_script "$CONTROL_DIR/postrm"
