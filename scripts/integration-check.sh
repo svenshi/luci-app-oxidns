@@ -841,6 +841,8 @@ new_upload() {
 upload_count() {
 	find /tmp -maxdepth 1 -name 'oxidns-core-upload-integration.*' 2>/dev/null | wc -l | tr -d ' '
 }
+# Uploads left by an aborted earlier run must not count.
+find /tmp -maxdepth 1 -name 'oxidns-core-upload-integration.*' -exec rm -rf {} +
 test "$(upload_count)" = 0
 upload_archive() {
 	# upload_archive ARCHIVE → installs ARCHIVE through core_upload_install
