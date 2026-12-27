@@ -74,7 +74,7 @@ apk del oxidns
 2. 打开 `Services -> OxiDNS -> Core`，点击 `Install Core`；离线环境也可以点击 `Upload Core` 上传官方 `.tar.gz` archive 或单个 `oxidns` 二进制。
 3. 安装成功后，到 `Overview` 启动并启用服务。
 
-LuCI 会按当前设备 CPU 架构选择 OxiDNS Linux musl release archive，例如 `oxidns-x86_64-unknown-linux-musl.tar.gz`。安装时会校验 GitHub release asset 的 SHA256 digest。如果 `/etc/oxidns/config.yaml` 还不存在，安装时会把包内的模板 `/usr/share/oxidns/config.default.yaml` 复制过去；已经存在的配置不会被改动。
+LuCI 会按当前设备 CPU 架构选择 OxiDNS Linux musl release archive，例如 `oxidns-x86_64-unknown-linux-musl.tar.gz`。安装时会校验 GitHub release asset 的 SHA256 digest。安装本 LuCI 包时，如果 `/etc/oxidns/config.yaml` 还不存在，会把包内的模板 `/usr/share/oxidns/config.default.yaml` 复制过去（安装内核或保存覆写时若仍不存在也会补上）；已经存在的配置不会被改动。
 
 如果内核已经安装，`Core` 页面提供 `Repair Reinstall` 和 `Upload Core`。`Repair Reinstall` 按设置页中的 bundle 重新下载当前已安装的版本，并按设置的 WebUI 来源处理 WebUI 文件；已安装的 bundle 与设置不一致时，`Core` 和 `Settings` 页会给出提示。它不会安装 latest，也不会作为升级入口。
 
@@ -83,7 +83,7 @@ LuCI 会按当前设备 CPU 架构选择 OxiDNS Linux musl release archive，例
 - `Overview`：查看内核状态、服务状态、WebUI 入口、配置路径和日志状态。
 - `Core`：首次安装、上传安装、修复重装或删除 OxiDNS 内核二进制。
 - `Configuration`：查看、保存和校验配置文件。
-- `Override`：在不修改配置文件的前提下覆写 runtime / log / api 的值，留空的字段沿用配置文件中的值（以 placeholder 显示），保存前会先用 `oxidns check` 校验合并后的结果。
+- `Override`：在不修改配置文件的前提下覆写 runtime / log / api 的值，留空的字段沿用配置文件中的值（以 placeholder 显示），保存前会先用 `oxidns check` 校验合并后的结果。配置文件不存在时该页同样可用：此时以包内默认配置为准校验，保存时会补装默认配置。
 - `Logs`：查看运行日志，支持刷新和暂停。
 - `Settings`：设置 core repository、bundle、WebUI 开关与来源、代理和工作目录。
 

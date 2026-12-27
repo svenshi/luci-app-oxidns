@@ -74,7 +74,7 @@ apk del oxidns
 2. Open `Services -> OxiDNS -> Core` and click `Install Core`. For offline installs, click `Upload Core` to upload an official `.tar.gz` archive or a single `oxidns` binary.
 3. After installation succeeds, use `Overview` to start and enable the service.
 
-LuCI selects the OxiDNS Linux musl release archive for the current CPU architecture, such as `oxidns-x86_64-unknown-linux-musl.tar.gz`. The GitHub release asset SHA256 digest is verified before installation. When `/etc/oxidns/config.yaml` does not exist yet, the package's template `/usr/share/oxidns/config.default.yaml` is copied there; an existing configuration is never touched.
+LuCI selects the OxiDNS Linux musl release archive for the current CPU architecture, such as `oxidns-x86_64-unknown-linux-musl.tar.gz`. The GitHub release asset SHA256 digest is verified before installation. When `/etc/oxidns/config.yaml` does not exist yet, the package's template `/usr/share/oxidns/config.default.yaml` is copied there when this LuCI package is installed (and again when the core is installed or overrides are saved if it is still missing); an existing configuration is never touched.
 
 When the core is already installed, the `Core` page offers `Repair Reinstall` and `Upload Core`. `Repair Reinstall` downloads the currently installed version again with the bundle selected in `Settings` and applies the configured WebUI source; the `Core` and `Settings` pages point out when the installed bundle differs from the selected one. It does not install latest and is not an upgrade entry point.
 
@@ -83,7 +83,7 @@ When the core is already installed, the `Core` page offers `Repair Reinstall` an
 - `Overview`: core, service, WebUI entry, config path, and log status.
 - `Core`: install, upload install, repair reinstall, or remove the OxiDNS core binary.
 - `Configuration`: view, save, and validate the config file.
-- `Override`: override runtime / log / api values without editing the config file. Blank fields keep the value from the config file (shown as the placeholder); the merged result is checked with `oxidns check` before anything is saved.
+- `Override`: override runtime / log / api values without editing the config file. Blank fields keep the value from the config file (shown as the placeholder); the merged result is checked with `oxidns check` before anything is saved. The page also works without the config file: validation then uses the package default, which is installed on save.
 - `Logs`: view runtime logs with refresh and pause controls.
 - `Settings`: configure core repository, bundle, the WebUI switch and source, proxy, and working directory.
 
