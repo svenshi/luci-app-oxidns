@@ -10,11 +10,47 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+msgid "%d override(s) from the Override page take precedence over the runtime, log and api values in this file."
+msgstr "Переопределения (%d шт.) со страницы «Переопределение» имеют приоритет над значениями runtime, log и api в этом файле."
+
+msgid "%s (not published for this device)"
+msgstr "%s (не публикуется для этого устройства)"
+
 msgid "A token is currently configured. Enter a new value to replace it."
 msgstr "Токен уже настроен. Введите новое значение, чтобы заменить его."
 
+msgid "API"
+msgstr "API"
+
+msgid "API SSL cert and key must be configured together."
+msgstr "SSL-сертификат и ключ API должны быть настроены вместе."
+
+msgid "API SSL client CA is required when client certificate verification is enabled."
+msgstr "CA клиента SSL API обязателен, если включена проверка клиентских сертификатов."
+
+msgid "API basic auth requires a password."
+msgstr "Для базовой аутентификации API требуется пароль."
+
+msgid "API basic auth requires a username."
+msgstr "Для базовой аутентификации API требуется имя пользователя."
+
 msgid "Actions"
 msgstr "Действия"
+
+msgid "Active overrides"
+msgstr "Активные переопределения"
+
+msgid "Allowed CORS origins"
+msgstr "Разрешённые источники CORS"
+
+msgid "An http(s) address of a .tar.gz or .zip archive with an index.html at its root or in a single wrapper directory. The GitHub token is never sent to it."
+msgstr "HTTP(S)-адрес архива .tar.gz или .zip с файлом index.html в корне или в одном каталоге-обёртке. Токен GitHub на этот адрес никогда не отправляется."
+
+msgid "An override password is set. Enter a new value to replace it, leave blank to keep it."
+msgstr "Пароль переопределения задан. Введите новое значение для замены или оставьте пустым, чтобы сохранить."
+
+msgid "App logs"
+msgstr "Журнал приложения"
 
 msgid "Applying service action..."
 msgstr "Выполнение действия со службой..."
@@ -22,17 +58,29 @@ msgstr "Выполнение действия со службой..."
 msgid "Available"
 msgstr "Доступно"
 
+msgid "Base configuration"
+msgstr "Базовая конфигурация"
+
+msgid "Basic auth password"
+msgstr "Пароль базовой аутентификации"
+
+msgid "Basic auth username"
+msgstr "Имя пользователя базовой аутентификации"
+
 msgid "Binary path"
 msgstr "Путь к бинарному файлу"
 
 msgid "Build"
 msgstr "Сборка"
 
-msgid "Cancel"
-msgstr "Отмена"
-
 msgid "Bundle"
 msgstr "Бандл"
+
+msgid "Bundle mismatch"
+msgstr "Несоответствие bundle"
+
+msgid "Cancel"
+msgstr "Отмена"
 
 msgid "Clear"
 msgstr "Очистить"
@@ -43,8 +91,14 @@ msgstr "Очистить сохранённый токен GitHub"
 msgid "Clear configured download proxy"
 msgstr "Очистить сохранённый прокси загрузки"
 
+msgid "Client CA certificate"
+msgstr "Сертификат CA клиента"
+
 msgid "Close"
 msgstr "Закрыть"
+
+msgid "Comma-separated list of Origin values."
+msgstr "Список значений Origin через запятую."
 
 msgid "Command output"
 msgstr "Вывод команды"
@@ -76,6 +130,9 @@ msgstr "Состояние ядра"
 msgid "Core bundle"
 msgstr "Бандл ядра"
 
+msgid "Core logs"
+msgstr "Журнал ядра"
+
 msgid "Core operation completed."
 msgstr "Операция с ядром завершена."
 
@@ -85,29 +142,59 @@ msgstr "Операция с ядром не удалась"
 msgid "Core repository"
 msgstr "Репозиторий ядра"
 
+msgid "Custom"
+msgstr "Свой"
+
+msgid "Default"
+msgstr "По умолчанию"
+
 msgid "Delete configuration file"
 msgstr "Удалить файл конфигурации"
 
 msgid "Delete working directory"
 msgstr "Удалить рабочий каталог"
 
+msgid "Details"
+msgstr "Подробности"
+
 msgid "Disable"
 msgstr "Отключить"
 
-msgid "Download proxy"
-msgstr "Прокси для загрузки"
+msgid "Disabled"
+msgstr "Отключено"
+
+msgid "Download a WebUI archive from the address below at core install, repair reinstall or on request."
+msgstr "Загружать архив WebUI по адресу ниже при установке ядра, восстановительной переустановке или по запросу."
+
+msgid "Download and install WebUI"
+msgstr "Загрузить и установить WebUI"
 
 msgid "Download core archive"
 msgstr "Загрузить архив ядра"
 
+msgid "Download proxy"
+msgstr "Прокси для загрузки"
+
 msgid "Download release metadata"
 msgstr "Загрузить метаданные релиза"
+
+msgid "Downloading and installing WebUI..."
+msgstr "Загрузка и установка WebUI..."
 
 msgid "Edit, validate, and save the full OxiDNS YAML configuration file."
 msgstr "Редактирование, проверка и сохранение полного YAML-файла конфигурации OxiDNS."
 
+msgid "Edit, validate, and save the full OxiDNS YAML configuration file. Runtime, log and api values can also be overridden on the Override page."
+msgstr "Редактирование, проверка и сохранение полного файла конфигурации OxiDNS в YAML. Значения runtime, log и api также можно переопределить на странице «Переопределение»."
+
 msgid "Enable"
 msgstr "Включить"
+
+msgid "Enable WebUI"
+msgstr "Включить WebUI"
+
+msgid "Enabled"
+msgstr "Включено"
 
 msgid "Error"
 msgstr "Ошибка"
@@ -133,14 +220,14 @@ msgstr "Установить ядро"
 msgid "Install core files"
 msgstr "Установить файлы ядра"
 
+msgid "Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself."
+msgstr "Установка или восстановление бинарного файла ядра OxiDNS. Последующие обновления выполняет сам OxiDNS."
+
 msgid "Install the OxiDNS core before editing the configuration."
 msgstr "Установите ядро OxiDNS перед редактированием конфигурации."
 
 msgid "Install the OxiDNS core before using service controls."
 msgstr "Установите ядро OxiDNS перед использованием управления службой."
-
-msgid "Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself."
-msgstr "Установка или восстановление бинарного файла ядра OxiDNS. Последующие обновления выполняет сам OxiDNS."
 
 msgid "Installed"
 msgstr "Установлено"
@@ -150,6 +237,21 @@ msgstr "Установка ядра OxiDNS..."
 
 msgid "Installing uploaded OxiDNS core..."
 msgstr "Установка загруженного ядра OxiDNS..."
+
+msgid "Leave blank to use the base configuration value."
+msgstr "Оставьте пустым, чтобы использовать значение из базовой конфигурации."
+
+msgid "Listen address"
+msgstr "Адрес прослушивания"
+
+msgid "Log"
+msgstr "Журнал"
+
+msgid "Log file"
+msgstr "Файл журнала"
+
+msgid "Log level"
+msgstr "Уровень журнала"
 
 msgid "Logs"
 msgstr "Журналы"
@@ -163,11 +265,23 @@ msgstr "LuCI может загрузить официальный архив р�
 msgid "Manage the OxiDNS runtime, service, configuration, and logs from LuCI."
 msgstr "Управление средой выполнения, службой, конфигурацией и журналами OxiDNS из LuCI."
 
+msgid "Max files"
+msgstr "Макс. файлов"
+
 msgid "No"
 msgstr "Нет"
 
 msgid "Not installed"
 msgstr "Не установлено"
+
+msgid "Not now"
+msgstr "Не сейчас"
+
+msgid "Official"
+msgstr "Официальный"
+
+msgid "Open WebUI"
+msgstr "Открыть WebUI"
 
 msgid "Operation completed."
 msgstr "Операция завершена."
@@ -178,8 +292,14 @@ msgstr "Операция не удалась"
 msgid "Optional. The token is never shown after saving."
 msgstr "Необязательно. После сохранения токен не отображается."
 
-msgid "Open WebUI"
-msgstr "Открыть WebUI"
+msgid "Override"
+msgstr "Переопределение"
+
+msgid "Override values of the base configuration without editing the configuration file."
+msgstr "Переопределяйте значения базовой конфигурации, не редактируя файл конфигурации."
+
+msgid "Override values of the base configuration without editing the configuration file. Blank fields use the base value; the placeholders show it."
+msgstr "Переопределяйте значения базовой конфигурации, не редактируя файл конфигурации. Пустые поля используют базовое значение; оно показано в заполнителе."
 
 msgid "Overview"
 msgstr "Обзор"
@@ -195,6 +315,9 @@ msgstr "Ядро OxiDNS"
 
 msgid "OxiDNS Logs"
 msgstr "Журналы OxiDNS"
+
+msgid "OxiDNS Override"
+msgstr "Переопределение OxiDNS"
 
 msgid "OxiDNS Settings"
 msgstr "Настройки OxiDNS"
@@ -241,8 +364,14 @@ msgstr "Удаление ядра OxiDNS..."
 msgid "Repair Reinstall"
 msgstr "Восстановить (переустановить)"
 
+msgid "Repair Reinstall installs the selected bundle at the current version and applies the configured WebUI source."
+msgstr "Восстановительная переустановка устанавливает выбранный bundle текущей версии и применяет настроенный источник WebUI."
+
 msgid "Repair reinstalling OxiDNS core..."
 msgstr "Восстановление и переустановка ядра OxiDNS..."
+
+msgid "Require client certificate"
+msgstr "Требовать сертификат клиента"
 
 msgid "Restart"
 msgstr "Перезапустить"
@@ -253,8 +382,20 @@ msgstr "Перезапустить службу"
 msgid "Resume"
 msgstr "Продолжить"
 
+msgid "Rotation"
+msgstr "Ротация"
+
+msgid "Rotation max files is not used when rotation is set to never."
+msgstr "Макс. файлов не используется, если ротация отключена (never)."
+
+msgid "Rotation max files must be a non-negative integer."
+msgstr "Макс. файлов должно быть неотрицательным целым числом."
+
 msgid "Running"
 msgstr "Работает"
+
+msgid "Runtime"
+msgstr "Среда выполнения"
 
 msgid "Save"
 msgstr "Сохранить"
@@ -271,8 +412,17 @@ msgstr "Сохранение и перезапуск службы..."
 msgid "Saving configuration..."
 msgstr "Сохранение конфигурации..."
 
+msgid "Saving overrides..."
+msgstr "Сохранение переопределений..."
+
+msgid "Saving settings and restarting service..."
+msgstr "Сохранение настроек и перезапуск службы..."
+
 msgid "Saving settings..."
 msgstr "Сохранение настроек..."
+
+msgid "Select release archive"
+msgstr "Выбрать архив релиза"
 
 msgid "Service"
 msgstr "Служба"
@@ -292,9 +442,6 @@ msgstr "Настройки"
 msgid "Settings saved."
 msgstr "Настройки сохранены."
 
-msgid "Select release archive"
-msgstr "Выбрать архив релиза"
-
 msgid "Stage"
 msgstr "Этап"
 
@@ -313,26 +460,47 @@ msgstr "Остановить"
 msgid "Stopped"
 msgstr "Остановлен"
 
+msgid "TLS certificate"
+msgstr "Сертификат TLS"
+
+msgid "TLS private key"
+msgstr "Закрытый ключ TLS"
+
 msgid "Target"
 msgstr "Целевая платформа"
 
-msgid "Details"
-msgstr "Подробности"
+msgid "The WebUI is disabled in the settings, so WebUI options are not applied."
+msgstr "WebUI отключён в настройках, поэтому параметры WebUI не применяются."
 
-msgid "Unable to query OxiDNS status"
-msgstr "Не удалось получить состояние OxiDNS"
+msgid "The base configuration sets a password. Leave blank to keep using it."
+msgstr "В базовой конфигурации задан пароль. Оставьте пустым, чтобы продолжить его использовать."
+
+msgid "The installed core is the %s bundle, but the settings select %s."
+msgstr "Установлено ядро bundle %s, а в настройках выбран %s."
+
+msgid "The installed core is the %s bundle, which differs from the bundle selected in Settings. Repair Reinstall installs the selected bundle and applies the configured WebUI source."
+msgstr "Установлено ядро bundle %s, который отличается от выбранного в настройках. Восстановительная переустановка установит выбранный bundle и применит настроенный источник WebUI."
 
 msgid "Unable to load configuration."
 msgstr "Не удалось загрузить конфигурацию."
 
+msgid "Unable to query OxiDNS status"
+msgstr "Не удалось получить состояние OxiDNS"
+
 msgid "Unavailable"
 msgstr "Недоступно"
+
+msgid "Unpack core archive"
+msgstr "Распаковать архив ядра"
+
+msgid "Upload Core"
+msgstr "Загрузить ядро"
 
 msgid "Upload has been cancelled"
 msgstr "Загрузка отменена"
 
-msgid "Upload Core"
-msgstr "Загрузить ядро"
+msgid "Use the WebUI bundled with the downloaded core archive."
+msgstr "Использовать WebUI из загруженного архива ядра."
 
 msgid "Validate"
 msgstr "Проверить"
@@ -346,8 +514,8 @@ msgstr "Проверить загруженное ядро"
 msgid "Validating configuration..."
 msgstr "Проверка конфигурации..."
 
-msgid "Unpack core archive"
-msgstr "Распаковать архив ядра"
+msgid "Validating overrides..."
+msgstr "Проверка переопределений..."
 
 msgid "Verify checksum"
 msgstr "Проверить контрольную сумму"
@@ -358,20 +526,53 @@ msgstr "Проверить дайджест релиза"
 msgid "Version"
 msgstr "Версия"
 
-msgid "View recent OxiDNS entries from OpenWrt logread."
-msgstr "Просмотр последних записей OxiDNS из системного журнала OpenWrt (logread)."
+msgid "View recent OxiDNS core output or luci-app-oxidns activity from OpenWrt logread. Real-time install, upload and removal progress is shown on the Core page."
+msgstr "Просмотр недавнего вывода ядра OxiDNS или активности luci-app-oxidns из logread OpenWrt. Ход установки, загрузки и удаления в реальном времени показывается на странице «Ядро»."
+
+msgid "Waiting for command output..."
+msgstr "Ожидание вывода команды..."
 
 msgid "WebUI"
 msgstr "WebUI"
 
+msgid "WebUI archive URL"
+msgstr "URL архива WebUI"
+
+msgid "WebUI files"
+msgstr "Файлы WebUI"
+
 msgid "WebUI files are not installed."
 msgstr "Файлы WebUI не установлены."
+
+msgid "WebUI index"
+msgstr "Индексный файл WebUI"
+
+msgid "WebUI is disabled in the settings."
+msgstr "WebUI отключён в настройках."
 
 msgid "WebUI listens on loopback only. Configure the HTTP listen address to a LAN-reachable address, or use an SSH tunnel."
 msgstr "WebUI принимает подключения только на локальном интерфейсе (loopback). Укажите в настройках HTTP адрес, доступный из локальной сети, или используйте SSH-туннель."
 
-msgid "Waiting for command output..."
-msgstr "Ожидание вывода команды..."
+msgid "WebUI root"
+msgstr "Корневой каталог WebUI"
+
+msgid "WebUI setting"
+msgstr "Настройка WebUI"
+
+msgid "WebUI source"
+msgstr "Источник WebUI"
+
+msgid "When disabled, the LuCI log page no longer shows new runtime logs. Restart OxiDNS after changing this setting."
+msgstr "Если отключено, страница журналов LuCI перестаёт показывать новые записи. После изменения настройки перезапустите OxiDNS."
+
+msgid "When enabled, the OxiDNS WebUI is served by the core management API after the next restart. The minimal bundle has no WebUI."
+msgstr "Когда включено, WebUI OxiDNS предоставляется API управления ядра после следующего перезапуска. В bundle minimal нет WebUI."
+
+msgid "Worker threads"
+msgstr "Рабочие потоки"
+
+msgid "Worker threads must be a positive integer."
+msgstr "Количество рабочих потоков должно быть положительным целым числом."
 
 msgid "Working directory"
 msgstr "Рабочий каталог"
@@ -379,11 +580,18 @@ msgstr "Рабочий каталог"
 msgid "Write to system log"
 msgstr "Записывать в системный журнал"
 
-msgid "When disabled, the LuCI log page no longer shows new runtime logs. Restart OxiDNS after changing this setting."
-msgstr "Если отключено, страница журналов LuCI перестаёт показывать новые записи. После изменения настройки перезапустите OxiDNS."
-
 msgid "YAML"
 msgstr "YAML"
 
 msgid "Yes"
 msgstr "Да"
+
+msgid "off"
+msgstr "выкл"
+
+msgid "on"
+msgstr "вкл"
+
+msgid "unset"
+msgstr "не задано"
+

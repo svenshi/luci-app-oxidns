@@ -16,6 +16,7 @@ cleanup_service_test() {
 trap cleanup_service_test EXIT
 trap 'exit 1' HUP INT TERM
 export REPO_DIR SERVICE_TEST_DIR
+export OXIDNS_LIB_DIR="$REPO_DIR/root/usr/share/oxidns/rpcd/lib"
 mkdir "$SERVICE_TEST_DIR/bin"
 
 # Model procd retaining the old instance until several state queries have passed.
@@ -113,25 +114,26 @@ case "$1" in
 	stop)
 		[ "$SERVICE_TEST_CASE" != stop_failed ] || exit 1
 		;;
-	start)
-		# An early start would reuse the old instance and its log destination.
-		[ ! -f "$SERVICE_TEST_DIR/instance" ] || exit 1
-		[ "$SERVICE_TEST_CASE" != start_failed ] || exit 1
-		config_load() { :; }
-		config_get() {
-			case "$1" in
-				CONFIG_PATH) CONFIG_PATH="$SERVICE_TEST_DIR/config.yaml" ;;
-				WORKING_DIR) WORKING_DIR="$SERVICE_TEST_DIR/work" ;;
-			esac
-		}
-		config_get_bool() { LOG_SYSLOG="$SERVICE_TEST_LOG_SYSLOG"; }
-		procd_open_instance() { :; }
-		procd_close_instance() { :; }
-		procd_set_param() { printf '%s\n' "$*" >> "$SERVICE_TEST_DIR/procd-args"; }
-		. "$REPO_DIR/root/etc/init.d/oxidns"
-		PROG="$SERVICE_TEST_DIR/oxidns"
-		start_service
-		;;
+		start)
+			# An early start would reuse the old instance and its log destination.
+			[ ! -f "$SERVICE_TEST_DIR/instance" ] || exit 1
+			[ "$SERVICE_TEST_CASE" != start_failed ] || exit 1
+			config_load() { :; }
+			config_get() {
+				case "$1" in
+					WORKING_DIR) WORKING_DIR="$SERVICE_TEST_DIR/work" ;;
+				esac
+			}
+			config_get_bool() { LOG_SYSLOG="$SERVICE_TEST_LOG_SYSLOG"; }
+			procd_open_instance() { :; }
+			procd_close_instance() { :; }
+			procd_set_param() { printf '%s\n' "$*" >> "$SERVICE_TEST_DIR/procd-args"; }
+			. "$REPO_DIR/root/etc/init.d/oxidns"
+			PROG="$SERVICE_TEST_DIR/oxidns"
+			# The init script fixes the base config path; point it at the fixture.
+			CONFIG_PATH="$SERVICE_TEST_DIR/config.yaml"
+			start_service
+			;;
 	*) exit 1 ;;
 esac
 EOF
@@ -200,6 +202,15 @@ case "$test_mode" in
 esac
 EOF
 
+cat > "$SERVICE_TEST_DIR/render-config" <<'EOF'
+#!/bin/sh
+set -eu
+[ "$SERVICE_TEST_CASE" != render_failed ] || exit 1
+: > "$RUNTIME_CONFIG_PATH"
+EOF
+chmod 755 "$SERVICE_TEST_DIR/render-config"
+export OXIDNS_RENDER_CONFIG="$SERVICE_TEST_DIR/render-config"
+export OXIDNS_RUNTIME_CONFIG_PATH="$SERVICE_TEST_DIR/runtime.yaml"
 export PATH="$SERVICE_TEST_DIR/bin:$PATH"
 reset_service_case() {
 	SERVICE_TEST_CASE="$1"
@@ -229,8 +240,19 @@ for log_setting in 0 1; do
 		test "$(cat "$SERVICE_TEST_DIR/events")" = "$(printf 'stop\nquery\nwait\nquery\nwait\nquery\nstart')"
 		grep -qx "stdout $log_setting" "$SERVICE_TEST_DIR/procd-args"
 		grep -qx "stderr $log_setting" "$SERVICE_TEST_DIR/procd-args"
+		# The service runs the rendered runtime config, not the base config.
+		grep -qx "command $SERVICE_TEST_DIR/oxidns start -c $SERVICE_TEST_DIR/runtime.yaml -d $SERVICE_TEST_DIR/work" "$SERVICE_TEST_DIR/procd-args"
 	done
 done
+
+# A failing render must not take the service down: it starts with the base
+# config and the failure is reported on the app log channel.
+reset_service_case render_failed 0
+run_service_case restart
+assert_result 'v.ok === true'
+test "$(cat "$SERVICE_TEST_DIR/events")" = "$(printf 'stop\nquery\nwait\nquery\nwait\nquery\nstart')"
+grep -qx "command $SERVICE_TEST_DIR/oxidns start -c $SERVICE_TEST_DIR/config.yaml -d $SERVICE_TEST_DIR/work" "$SERVICE_TEST_DIR/procd-args"
+grep -q '^-t luci-app-oxidns runtime config render failed' "$SERVICE_TEST_DIR/audit"
 
 for state in stopped empty_service empty_instances; do
 	reset_service_case "$state" 0

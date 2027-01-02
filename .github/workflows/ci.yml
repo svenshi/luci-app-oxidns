@@ -16,6 +16,14 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install yq
+        # The oldest yq shipped by a supported OpenWrt release (23.05, 24.10):
+        # the backend must not use operators that version lacks.
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.45.1/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+          yq --version
+
       - name: Run static checks
         run: scripts/check.sh
 

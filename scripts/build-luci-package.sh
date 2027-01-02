@@ -100,11 +100,8 @@ create_apk() {
 	cat "$apk_control_tar" "$apk_data_tar" > "$apk_out"
 }
 
-write_rpcd_restart_script() {
-	out="$1"
-	cat > "$out" <<'EOF'
-#!/bin/sh
-[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+write_luci_cache_refresh() {
+	cat <<'EOF'
 rm -f /tmp/luci-indexcache* 2>/dev/null || true
 rm -rf /tmp/luci-modulecache/* 2>/dev/null || true
 if [ -d /www/luci-static/resources/view/oxidns ]; then
@@ -115,6 +112,29 @@ if [ -x /etc/init.d/rpcd ]; then
 fi
 exit 0
 EOF
+}
+
+# Mirrors Package/luci-app-oxidns/postinst in the Makefile.
+write_postinst_script() {
+	out="$1"
+	cat > "$out" <<'EOF'
+#!/bin/sh
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+/usr/share/oxidns/migrate-legacy-config-path.sh >/dev/null 2>&1 || true
+/usr/share/oxidns/install-default-config.sh >/dev/null 2>&1 || true
+EOF
+	write_luci_cache_refresh >> "$out"
+	chmod 755 "$out"
+}
+
+# Mirrors Package/luci-app-oxidns/postrm in the Makefile.
+write_postrm_script() {
+	out="$1"
+	cat > "$out" <<'EOF'
+#!/bin/sh
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+EOF
+	write_luci_cache_refresh >> "$out"
 	chmod 755 "$out"
 }
 
@@ -148,7 +168,7 @@ Package: $PKG_NAME
 Version: $PKG_VERSION-r1
 Architecture: all
 Maintainer: Sven Shi <isvenshi@gmail.com>
-Depends: luci-base, rpcd, jsonfilter, uclient-fetch, ca-bundle
+Depends: luci-base, rpcd, jsonfilter, uclient-fetch, ca-bundle, yq, unzip
 Source: https://github.com/svenshi/luci-app-oxidns
 Section: luci
 Priority: optional
@@ -164,11 +184,27 @@ if [ -d root ]; then
 fi
 
 chmod 755 "$DATA_DIR/usr/libexec/rpcd/luci.oxidns"
+# Sourced libraries must not be executable: rpcd scans /usr/libexec/rpcd, and
+# keeping them non-executable also makes the intended usage explicit.
+if [ -d "$DATA_DIR/usr/share/oxidns/rpcd/lib" ]; then
+	chmod 644 "$DATA_DIR"/usr/share/oxidns/rpcd/lib/*.sh
+fi
 if [ -f "$DATA_DIR/etc/init.d/oxidns" ]; then
 	chmod 755 "$DATA_DIR/etc/init.d/oxidns"
 fi
-write_rpcd_restart_script "$CONTROL_DIR/postinst"
-write_rpcd_restart_script "$CONTROL_DIR/postrm"
+if [ -f "$DATA_DIR/usr/share/oxidns/render-runtime-config.sh" ]; then
+	chmod 755 "$DATA_DIR/usr/share/oxidns/render-runtime-config.sh"
+fi
+if [ -f "$DATA_DIR/usr/share/oxidns/migrate-legacy-config-path.sh" ]; then
+	chmod 755 "$DATA_DIR/usr/share/oxidns/migrate-legacy-config-path.sh"
+fi
+if [ -f "$DATA_DIR/usr/share/oxidns/install-default-config.sh" ]; then
+	chmod 755 "$DATA_DIR/usr/share/oxidns/install-default-config.sh"
+fi
+write_postinst_script "$CONTROL_DIR/postinst"
+write_postrm_script "$CONTROL_DIR/postrm"
+# opkg keeps conffiles across upgrades; apk protects /etc by default.
+printf '/etc/config/oxidns\n' > "$CONTROL_DIR/conffiles"
 
 printf '2.0\n' > "$TMP_DIR/debian-binary"
 tar_create_gz "$TMP_DIR/control.tar.gz" -C "$CONTROL_DIR" .
@@ -191,10 +227,12 @@ depend = rpcd
 depend = jsonfilter
 depend = uclient-fetch
 depend = ca-bundle
+depend = yq
+depend = unzip
 EOF
-write_rpcd_restart_script "$APK_CONTROL_DIR/.post-install"
+write_postinst_script "$APK_CONTROL_DIR/.post-install"
 cp "$APK_CONTROL_DIR/.post-install" "$APK_CONTROL_DIR/.post-upgrade"
-cp "$APK_CONTROL_DIR/.post-install" "$APK_CONTROL_DIR/.post-deinstall"
+write_postrm_script "$APK_CONTROL_DIR/.post-deinstall"
 
 create_apk "$OUT_DIR/${PKG_FILE_BASE}.apk" "$APK_CONTROL_DIR" "$DATA_DIR"
 

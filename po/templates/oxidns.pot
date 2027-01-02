@@ -8,10 +8,46 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "%d override(s) from the Override page take precedence over the runtime, log and api values in this file."
+msgstr ""
+
+msgid "%s (not published for this device)"
+msgstr ""
+
 msgid "A token is currently configured. Enter a new value to replace it."
 msgstr ""
 
+msgid "API"
+msgstr ""
+
+msgid "API SSL cert and key must be configured together."
+msgstr ""
+
+msgid "API SSL client CA is required when client certificate verification is enabled."
+msgstr ""
+
+msgid "API basic auth requires a password."
+msgstr ""
+
+msgid "API basic auth requires a username."
+msgstr ""
+
 msgid "Actions"
+msgstr ""
+
+msgid "Active overrides"
+msgstr ""
+
+msgid "Allowed CORS origins"
+msgstr ""
+
+msgid "An http(s) address of a .tar.gz or .zip archive with an index.html at its root or in a single wrapper directory. The GitHub token is never sent to it."
+msgstr ""
+
+msgid "An override password is set. Enter a new value to replace it, leave blank to keep it."
+msgstr ""
+
+msgid "App logs"
 msgstr ""
 
 msgid "Applying service action..."
@@ -20,16 +56,28 @@ msgstr ""
 msgid "Available"
 msgstr ""
 
+msgid "Base configuration"
+msgstr ""
+
+msgid "Basic auth password"
+msgstr ""
+
+msgid "Basic auth username"
+msgstr ""
+
 msgid "Binary path"
 msgstr ""
 
 msgid "Build"
 msgstr ""
 
-msgid "Cancel"
+msgid "Bundle"
 msgstr ""
 
-msgid "Bundle"
+msgid "Bundle mismatch"
+msgstr ""
+
+msgid "Cancel"
 msgstr ""
 
 msgid "Clear"
@@ -41,7 +89,13 @@ msgstr ""
 msgid "Clear configured download proxy"
 msgstr ""
 
+msgid "Client CA certificate"
+msgstr ""
+
 msgid "Close"
+msgstr ""
+
+msgid "Comma-separated list of Origin values."
 msgstr ""
 
 msgid "Command output"
@@ -74,6 +128,9 @@ msgstr ""
 msgid "Core bundle"
 msgstr ""
 
+msgid "Core logs"
+msgstr ""
+
 msgid "Core operation completed."
 msgstr ""
 
@@ -83,28 +140,58 @@ msgstr ""
 msgid "Core repository"
 msgstr ""
 
+msgid "Custom"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
 msgid "Delete configuration file"
 msgstr ""
 
 msgid "Delete working directory"
 msgstr ""
 
+msgid "Details"
+msgstr ""
+
 msgid "Disable"
 msgstr ""
 
-msgid "Download proxy"
+msgid "Disabled"
+msgstr ""
+
+msgid "Download a WebUI archive from the address below at core install, repair reinstall or on request."
+msgstr ""
+
+msgid "Download and install WebUI"
 msgstr ""
 
 msgid "Download core archive"
 msgstr ""
 
+msgid "Download proxy"
+msgstr ""
+
 msgid "Download release metadata"
+msgstr ""
+
+msgid "Downloading and installing WebUI..."
 msgstr ""
 
 msgid "Edit, validate, and save the full OxiDNS YAML configuration file."
 msgstr ""
 
+msgid "Edit, validate, and save the full OxiDNS YAML configuration file. Runtime, log and api values can also be overridden on the Override page."
+msgstr ""
+
 msgid "Enable"
+msgstr ""
+
+msgid "Enable WebUI"
+msgstr ""
+
+msgid "Enabled"
 msgstr ""
 
 msgid "Error"
@@ -131,13 +218,13 @@ msgstr ""
 msgid "Install core files"
 msgstr ""
 
+msgid "Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself."
+msgstr ""
+
 msgid "Install the OxiDNS core before editing the configuration."
 msgstr ""
 
 msgid "Install the OxiDNS core before using service controls."
-msgstr ""
-
-msgid "Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself."
 msgstr ""
 
 msgid "Installed"
@@ -147,6 +234,21 @@ msgid "Installing OxiDNS core..."
 msgstr ""
 
 msgid "Installing uploaded OxiDNS core..."
+msgstr ""
+
+msgid "Leave blank to use the base configuration value."
+msgstr ""
+
+msgid "Listen address"
+msgstr ""
+
+msgid "Log"
+msgstr ""
+
+msgid "Log file"
+msgstr ""
+
+msgid "Log level"
 msgstr ""
 
 msgid "Logs"
@@ -161,10 +263,22 @@ msgstr ""
 msgid "Manage the OxiDNS runtime, service, configuration, and logs from LuCI."
 msgstr ""
 
+msgid "Max files"
+msgstr ""
+
 msgid "No"
 msgstr ""
 
 msgid "Not installed"
+msgstr ""
+
+msgid "Not now"
+msgstr ""
+
+msgid "Official"
+msgstr ""
+
+msgid "Open WebUI"
 msgstr ""
 
 msgid "Operation completed."
@@ -176,7 +290,13 @@ msgstr ""
 msgid "Optional. The token is never shown after saving."
 msgstr ""
 
-msgid "Open WebUI"
+msgid "Override"
+msgstr ""
+
+msgid "Override values of the base configuration without editing the configuration file."
+msgstr ""
+
+msgid "Override values of the base configuration without editing the configuration file. Blank fields use the base value; the placeholders show it."
 msgstr ""
 
 msgid "Overview"
@@ -192,6 +312,9 @@ msgid "OxiDNS Core"
 msgstr ""
 
 msgid "OxiDNS Logs"
+msgstr ""
+
+msgid "OxiDNS Override"
 msgstr ""
 
 msgid "OxiDNS Settings"
@@ -239,7 +362,13 @@ msgstr ""
 msgid "Repair Reinstall"
 msgstr ""
 
+msgid "Repair Reinstall installs the selected bundle at the current version and applies the configured WebUI source."
+msgstr ""
+
 msgid "Repair reinstalling OxiDNS core..."
+msgstr ""
+
+msgid "Require client certificate"
 msgstr ""
 
 msgid "Restart"
@@ -251,7 +380,19 @@ msgstr ""
 msgid "Resume"
 msgstr ""
 
+msgid "Rotation"
+msgstr ""
+
+msgid "Rotation max files is not used when rotation is set to never."
+msgstr ""
+
+msgid "Rotation max files must be a non-negative integer."
+msgstr ""
+
 msgid "Running"
+msgstr ""
+
+msgid "Runtime"
 msgstr ""
 
 msgid "Save"
@@ -269,7 +410,16 @@ msgstr ""
 msgid "Saving configuration..."
 msgstr ""
 
+msgid "Saving overrides..."
+msgstr ""
+
+msgid "Saving settings and restarting service..."
+msgstr ""
+
 msgid "Saving settings..."
+msgstr ""
+
+msgid "Select release archive"
 msgstr ""
 
 msgid "Service"
@@ -290,9 +440,6 @@ msgstr ""
 msgid "Settings saved."
 msgstr ""
 
-msgid "Select release archive"
-msgstr ""
-
 msgid "Stage"
 msgstr ""
 
@@ -311,25 +458,46 @@ msgstr ""
 msgid "Stopped"
 msgstr ""
 
+msgid "TLS certificate"
+msgstr ""
+
+msgid "TLS private key"
+msgstr ""
+
 msgid "Target"
 msgstr ""
 
-msgid "Details"
+msgid "The WebUI is disabled in the settings, so WebUI options are not applied."
 msgstr ""
 
-msgid "Unable to query OxiDNS status"
+msgid "The base configuration sets a password. Leave blank to keep using it."
+msgstr ""
+
+msgid "The installed core is the %s bundle, but the settings select %s."
+msgstr ""
+
+msgid "The installed core is the %s bundle, which differs from the bundle selected in Settings. Repair Reinstall installs the selected bundle and applies the configured WebUI source."
 msgstr ""
 
 msgid "Unable to load configuration."
 msgstr ""
 
+msgid "Unable to query OxiDNS status"
+msgstr ""
+
 msgid "Unavailable"
+msgstr ""
+
+msgid "Unpack core archive"
+msgstr ""
+
+msgid "Upload Core"
 msgstr ""
 
 msgid "Upload has been cancelled"
 msgstr ""
 
-msgid "Upload Core"
+msgid "Use the WebUI bundled with the downloaded core archive."
 msgstr ""
 
 msgid "Validate"
@@ -344,7 +512,7 @@ msgstr ""
 msgid "Validating configuration..."
 msgstr ""
 
-msgid "Unpack core archive"
+msgid "Validating overrides..."
 msgstr ""
 
 msgid "Verify checksum"
@@ -356,19 +524,52 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-msgid "View recent OxiDNS entries from OpenWrt logread."
+msgid "View recent OxiDNS core output or luci-app-oxidns activity from OpenWrt logread. Real-time install, upload and removal progress is shown on the Core page."
+msgstr ""
+
+msgid "Waiting for command output..."
 msgstr ""
 
 msgid "WebUI"
 msgstr ""
 
+msgid "WebUI archive URL"
+msgstr ""
+
+msgid "WebUI files"
+msgstr ""
+
 msgid "WebUI files are not installed."
+msgstr ""
+
+msgid "WebUI index"
+msgstr ""
+
+msgid "WebUI is disabled in the settings."
 msgstr ""
 
 msgid "WebUI listens on loopback only. Configure the HTTP listen address to a LAN-reachable address, or use an SSH tunnel."
 msgstr ""
 
-msgid "Waiting for command output..."
+msgid "WebUI root"
+msgstr ""
+
+msgid "WebUI setting"
+msgstr ""
+
+msgid "WebUI source"
+msgstr ""
+
+msgid "When disabled, the LuCI log page no longer shows new runtime logs. Restart OxiDNS after changing this setting."
+msgstr ""
+
+msgid "When enabled, the OxiDNS WebUI is served by the core management API after the next restart. The minimal bundle has no WebUI."
+msgstr ""
+
+msgid "Worker threads"
+msgstr ""
+
+msgid "Worker threads must be a positive integer."
 msgstr ""
 
 msgid "Working directory"
@@ -377,11 +578,18 @@ msgstr ""
 msgid "Write to system log"
 msgstr ""
 
-msgid "When disabled, the LuCI log page no longer shows new runtime logs. Restart OxiDNS after changing this setting."
-msgstr ""
-
 msgid "YAML"
 msgstr ""
 
 msgid "Yes"
 msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "unset"
+msgstr ""
+

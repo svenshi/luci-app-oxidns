@@ -1,30 +1,35 @@
 {
-	"schema_version": 1,
+	"schema_version": 2,
 	"targets": [
 		{
 			"rust_target": "x86_64-unknown-linux-musl",
 			"uname_arches": [ "x86_64", "amd64" ],
-			"aliases": [ "x86_64", "amd64" ]
+			"aliases": [ "x86_64", "amd64" ],
+			"bundles": [ "full", "standard", "minimal" ]
 		},
 		{
 			"rust_target": "aarch64-unknown-linux-musl",
 			"uname_arches": [ "aarch64", "arm64" ],
-			"aliases": [ "aarch64", "arm64" ]
+			"aliases": [ "aarch64", "arm64" ],
+			"bundles": [ "full", "standard", "minimal" ]
 		},
 		{
 			"rust_target": "i686-unknown-linux-musl",
 			"uname_arches": [ "i386", "i686" ],
-			"aliases": [ "i386", "i686", "x86" ]
+			"aliases": [ "i386", "i686", "x86" ],
+			"bundles": [ "full" ]
 		},
 		{
 			"rust_target": "arm-unknown-linux-musleabihf",
 			"uname_arches": [ "armv6l", "armv6" ],
-			"aliases": [ "arm", "armhf" ]
+			"aliases": [ "arm", "armhf" ],
+			"bundles": [ "full" ]
 		},
 		{
 			"rust_target": "armv7-unknown-linux-musleabihf",
 			"uname_arches": [ "armv7l", "armv7" ],
-			"aliases": [ "armv7", "armv7l" ]
+			"aliases": [ "armv7", "armv7l" ],
+			"bundles": [ "full" ]
 		}
 	]
 }

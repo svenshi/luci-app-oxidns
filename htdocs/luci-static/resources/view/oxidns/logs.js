@@ -6,19 +6,35 @@
 var callLogsRecent = rpc.declare({
 	object: 'luci.oxidns',
 	method: 'logs_recent',
-	params: [ 'limit' ],
+	params: [ 'limit', 'channel' ],
 	expect: {}
 });
 
-var state = {
-	lines: [],
-	pending: [],
-	rawLines: [],
-	paused: false,
-	followTail: true,
-	limit: 100,
-	clearBaseline: null
+var LOG_LIMIT = 100;
+var CHANNELS = [ 'app', 'core' ];
+
+function newViewState() {
+	return {
+		lines: [],
+		pending: [],
+		rawLines: [],
+		paused: false,
+		followTail: true,
+		clearBaseline: null
+	};
+}
+
+// Each tab keeps its own pause/clear/scroll state so switching tabs never
+// mixes the two syslog channels.
+var views = {
+	core: newViewState(),
+	app: newViewState()
 };
+var active = 'app';
+
+function currentView() {
+	return views[active];
+}
 
 function byId(id) {
 	return document.getElementById(id);
@@ -29,8 +45,8 @@ function normalizeLines(result) {
 	return Array.isArray(lines) ? lines : [];
 }
 
-function trimClearedLines(lines) {
-	var baseline = state.clearBaseline;
+function trimClearedLines(view, lines) {
+	var baseline = view.clearBaseline;
 	var remove = 0;
 
 	if (!baseline || !baseline.length)
@@ -80,11 +96,12 @@ function renderLines() {
 	if (!log)
 		return;
 
-	var shouldFollow = state.followTail || isNearBottom(log);
-	log.textContent = state.lines.join('\n');
+	var view = currentView();
+	var shouldFollow = view.followTail || isNearBottom(log);
+	log.textContent = view.lines.join('\n');
 
 	if (shouldFollow) {
-		state.followTail = true;
+		view.followTail = true;
 		afterPaint(scrollLogToBottom);
 	}
 }
@@ -94,57 +111,87 @@ function updatePauseButton() {
 	if (!button)
 		return;
 
-	button.textContent = state.paused ? _('Resume') : _('Pause');
-	button.className = 'btn cbi-button cbi-button-%s'.format(state.paused ? 'positive' : 'neutral');
+	button.textContent = currentView().paused ? _('Resume') : _('Pause');
+	button.className = 'btn cbi-button cbi-button-%s'.format(currentView().paused ? 'positive' : 'neutral');
 }
 
-function refreshLogs() {
-	return L.resolveDefault(callLogsRecent(state.limit), null).then(function(result) {
+function tabClass(channel) {
+	return channel === active ? 'cbi-tab cbi-tab-active' : 'cbi-tab';
+}
+
+function updateTabs() {
+	for (var i = 0; i < CHANNELS.length; i++) {
+		var tab = byId('oxidns-log-tab-' + CHANNELS[i]);
+		if (tab)
+			tab.className = tabClass(CHANNELS[i]);
+	}
+}
+
+function refreshLogs(channel) {
+	var target = (channel === 'core' || channel === 'app') ? channel : active;
+
+	return L.resolveDefault(callLogsRecent(LOG_LIMIT, target), null).then(function(result) {
 		if (!result || result.ok === false)
 			return;
 
-		state.rawLines = normalizeLines(result);
+		var view = views[target];
+		view.rawLines = normalizeLines(result);
 
-		var lines = trimClearedLines(state.rawLines);
+		var lines = trimClearedLines(view, view.rawLines);
 
-		if (state.paused)
-			state.pending = lines;
+		if (view.paused)
+			view.pending = lines;
 		else
-			state.lines = lines;
+			view.lines = lines;
 
-		renderLines();
+		// A slow response from the previous tab must not repaint this one.
+		if (target === active)
+			renderLines();
 	});
 }
 
 function setPaused(paused) {
-	state.paused = paused;
-	if (!paused && state.pending.length) {
-		state.lines = state.pending;
-		state.pending = [];
+	var view = currentView();
+	view.paused = paused;
+	if (!paused && view.pending.length) {
+		view.lines = view.pending;
+		view.pending = [];
 	}
 	updatePauseButton();
 	renderLines();
 }
 
 function togglePaused() {
-	return setPaused(!state.paused);
+	return setPaused(!currentView().paused);
 }
 
 function clearLogs() {
-	var currentLines = state.paused && state.pending.length
-		? state.pending.slice()
-		: state.lines.slice();
-	var baseline = state.rawLines.length
-		? state.rawLines.slice()
+	var view = currentView();
+	var currentLines = view.paused && view.pending.length
+		? view.pending.slice()
+		: view.lines.slice();
+	var baseline = view.rawLines.length
+		? view.rawLines.slice()
 		: currentLines;
 
 	if (baseline.length)
-		state.clearBaseline = baseline;
+		view.clearBaseline = baseline;
 
-	state.lines = [];
-	state.pending = [];
-	state.followTail = true;
+	view.lines = [];
+	view.pending = [];
+	view.followTail = true;
 	renderLines();
+}
+
+function selectChannel(channel) {
+	if (channel === active || !views[channel])
+		return;
+
+	active = channel;
+	updateTabs();
+	updatePauseButton();
+	renderLines();
+	return refreshLogs(active);
 }
 
 function controlButton(label, handler, style) {
@@ -167,20 +214,37 @@ return view.extend({
 	},
 
 	render: function(initial) {
-		state.lines = normalizeLines(initial);
-		state.pending = [];
-		state.rawLines = state.lines.slice();
-		state.paused = false;
-		state.followTail = true;
-		state.clearBaseline = null;
-		window.setTimeout(refreshLogs, 0);
+		views.app = newViewState();
+		views.app.lines = normalizeLines(initial);
+		views.app.rawLines = views.app.lines.slice();
+		views.core = newViewState();
+		active = 'app';
+		window.setTimeout(function() { refreshLogs(active); }, 0);
 		poll.add(refreshLogs, 1);
 
 		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('OxiDNS Logs')),
 			E('div', { 'class': 'cbi-map-descr' },
-				_('View recent OxiDNS entries from OpenWrt logread.')),
+				_('View recent OxiDNS core output or luci-app-oxidns activity from OpenWrt logread. Real-time install, upload and removal progress is shown on the Core page.')),
 			E('div', { 'class': 'cbi-section' }, [
+				E('ul', { 'class': 'cbi-tabmenu', 'id': 'oxidns-log-tabs' }, [
+					E('li', { 'class': tabClass('app'), 'id': 'oxidns-log-tab-app' },
+						E('a', {
+							'href': '#',
+							'click': function(ev) {
+								ev.preventDefault();
+								return selectChannel('app');
+							}
+						}, _('App logs'))),
+					E('li', { 'class': tabClass('core'), 'id': 'oxidns-log-tab-core' },
+						E('a', {
+							'href': '#',
+							'click': function(ev) {
+								ev.preventDefault();
+								return selectChannel('core');
+							}
+						}, _('Core logs')))
+				]),
 				E('div', {
 					'class': 'cbi-button-row',
 					'style': 'display: flex; flex-wrap: wrap; gap: .5em; margin-bottom: 1.5em;'
@@ -199,10 +263,10 @@ return view.extend({
 				E('pre', {
 					'id': 'oxidns-log-lines',
 					'scroll': function(ev) {
-						state.followTail = isNearBottom(ev.target);
+						currentView().followTail = isNearBottom(ev.target);
 					},
 					'style': 'min-height: 560px; max-height: 72vh; overflow: auto; margin-top: .25em; padding: 1em; background: #111; color: #ddd; white-space: pre-wrap; overflow-wrap: anywhere;'
-				}, state.lines.join('\n'))
+				}, views.app.lines.join('\n'))
 			])
 		]);
 	},

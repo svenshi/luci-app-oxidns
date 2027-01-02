@@ -85,11 +85,17 @@ function browserWebuiUrl(status) {
 	}
 }
 
+function webuiDisabled(status) {
+	return !!(status && status.webui && status.webui.enabled === false);
+}
+
 function webuiReady(status) {
 	return !!(status && status.webui && status.webui.installed && serviceRunning(status) && browserWebuiUrl(status));
 }
 
 function webuiHint(status) {
+	if (webuiDisabled(status))
+		return _('WebUI is disabled in the settings.');
 	if (!status || !status.webui || !status.webui.installed)
 		return _('WebUI files are not installed.');
 	if (!serviceRunning(status))
@@ -125,6 +131,10 @@ function webuiButton(status) {
 
 function webuiEntry(status) {
 	var hint = webuiHint(status);
+
+	// With the WebUI switched off there is nothing to open.
+	if (webuiDisabled(status))
+		return E('span', { 'class': 'cbi-value-description' }, hint);
 
 	return E('div', {
 		'style': 'display: flex; flex-wrap: wrap; gap: .75em; align-items: center;'

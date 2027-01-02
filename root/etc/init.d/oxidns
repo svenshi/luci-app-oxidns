@@ -6,38 +6,27 @@ STOP=10
 
 PROG="/usr/bin/oxidns"
 WEBUI_DIR="/usr/share/oxidns/webui"
-DEFAULT_CONFIG_PATH="/etc/oxidns/config.yaml"
+# The base configuration path is fixed; luci-app-oxidns manages this file.
+CONFIG_PATH="/etc/oxidns/config.yaml"
 DEFAULT_WORKING_DIR="/var/lib/oxidns"
+RUNTIME_CONFIG_PATH="${OXIDNS_RUNTIME_CONFIG_PATH:-/var/oxidns/config.yaml}"
+# Two key=value lines (api_listen, webui_root) written by render-runtime-config.sh.
+RUNTIME_META_PATH="${RUNTIME_CONFIG_PATH}.meta"
+RENDER_CONFIG="${OXIDNS_RENDER_CONFIG:-/usr/share/oxidns/render-runtime-config.sh}"
+export RUNTIME_CONFIG_PATH RUNTIME_META_PATH RENDER_CONFIG
 
 load_oxidns_settings() {
 	config_load oxidns
-	config_get CONFIG_PATH main config_path "$DEFAULT_CONFIG_PATH"
 	config_get WORKING_DIR main working_dir "$DEFAULT_WORKING_DIR"
 	config_get_bool LOG_SYSLOG main log_syslog 1
 }
 
+runtime_meta_value() {
+	sed -n "s/^$1=//p" "$RUNTIME_META_PATH" 2>/dev/null | sed -n '1p'
+}
+
 uses_managed_webui_root() {
-	# Match the block layout used by LuCI's generated config.
-	awk -v root="$WEBUI_DIR" '
-		/^[^[:space:]#]/ {
-			api = /^api:[[:space:]]*(#.*)?$/
-			http = webui = 0
-		}
-		api && /^  [^[:space:]#]/ {
-			http = /^  http:[[:space:]]*(#.*)?$/
-			webui = 0
-		}
-		http && /^    [^[:space:]#]/ { webui = /^    webui:[[:space:]]*(#.*)?$/ }
-		webui && /^      root:/ {
-			sub(/^      root:[[:space:]]*/, "")
-			sub(/[[:space:]]+#.*$/, "")
-			sub(/[[:space:]]+$/, "")
-			quote = sprintf("%c", 39)
-			found = ($0 == root || $0 == "\"" root "\"" || $0 == quote root quote)
-			exit
-		}
-		END { exit !found }
-	' "$CONFIG_PATH"
+	[ "$(runtime_meta_value webui_root)" = "$WEBUI_DIR" ]
 }
 
 prepare_webui_upgrade_path() {
@@ -67,6 +56,7 @@ prepare_webui_upgrade_path() {
 }
 
 start_service() {
+	local runtime_config
 	load_oxidns_settings
 
 	if [ ! -x "$PROG" ]; then
@@ -79,6 +69,17 @@ start_service() {
 	fi
 
 	mkdir -p "$WORKING_DIR" || return 1
+	# The runtime config is the base config with the UCI overrides applied.
+	runtime_config="$RUNTIME_CONFIG_PATH"
+	if "$RENDER_CONFIG" "$CONFIG_PATH"; then
+		:
+	else
+		# Keep the service available with the base configuration; the LuCI
+		# app log carries the detail for the Logs page.
+		logger -t luci-app-oxidns "runtime config render failed; starting with the base config: $CONFIG_PATH" >/dev/null 2>&1 || true
+		runtime_config="$CONFIG_PATH"
+	fi
+	CONFIG_PATH="$runtime_config"
 	if ! prepare_webui_upgrade_path; then
 		echo "could not link OxiDNS WebUI upgrade path: $WORKING_DIR/webui" >&2
 	fi

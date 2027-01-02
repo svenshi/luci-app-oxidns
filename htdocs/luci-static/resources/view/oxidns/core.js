@@ -73,15 +73,42 @@ function renderRow(label, value, id) {
 }
 
 function setText(id, value) {
-	var node = document.getElementById(id);
-	if (node)
-		node.textContent = valueOrDash(value);
+	var target = document.getElementById(id);
+	if (target)
+		target.textContent = valueOrDash(value);
+}
+
+function setBlock(id, content) {
+	var target = document.getElementById(id);
+	if (target)
+		replaceContent(target, content);
+}
+
+function webuiText(status) {
+	var webui = status && status.webui;
+	if (!webui)
+		return '-';
+	if (webui.enabled === false)
+		return _('Disabled');
+	return '%s (%s)'.format(_('Enabled'), webui.source || 'official');
+}
+
+// The settings bundle is what a repair reinstall installs; a mismatch is
+// worth pointing out on the page that offers the action.
+function bundleMismatchNotice(status) {
+	var core = status && status.core;
+	if (!core || !core.bundle_mismatch)
+		return '';
+
+	return E('div', { 'class': 'alert-message warning', 'style': 'margin: 0;' },
+		_('The installed core is the %s bundle, which differs from the bundle selected in Settings. Repair Reinstall installs the selected bundle and applies the configured WebUI source.').format(core.bundle || '-'));
 }
 
 function refreshStatus() {
 	return L.resolveDefault(callStatus(), {}).then(function(status) {
 		statusState = status || {};
 		var core = statusState.core || {};
+		var webui = statusState.webui || {};
 
 		setText('oxidns-core-installed', boolText(core.installed));
 		setText('oxidns-core-version', core.version);
@@ -89,6 +116,9 @@ function refreshStatus() {
 		setText('oxidns-core-target', core.target);
 		setText('oxidns-core-binary', core.binary_path);
 		setText('oxidns-core-service', serviceRunning(statusState) ? _('Running') : _('Stopped'));
+		setText('oxidns-core-webui-installed', boolText(webui.installed));
+		setText('oxidns-core-webui-setting', webuiText(statusState));
+		setBlock('oxidns-core-bundle-mismatch', bundleMismatchNotice(statusState));
 		refreshActionButtons();
 	});
 }
@@ -430,19 +460,23 @@ return view.extend({
 	render: function(status) {
 		statusState = status || {};
 		var core = statusState.core || {};
+		var webui = statusState.webui || {};
 		var rows = [
 			renderRow(_('Installed'), boolText(core.installed), 'oxidns-core-installed'),
 			renderRow(_('Version'), core.version, 'oxidns-core-version'),
 			renderRow(_('Bundle'), core.bundle, 'oxidns-core-bundle'),
 			renderRow(_('Target'), core.target, 'oxidns-core-target'),
 			renderRow(_('Binary path'), core.binary_path, 'oxidns-core-binary'),
-			renderRow(_('Service status'), serviceRunning(statusState) ? _('Running') : _('Stopped'), 'oxidns-core-service')
+			renderRow(_('Service status'), serviceRunning(statusState) ? _('Running') : _('Stopped'), 'oxidns-core-service'),
+			renderRow(_('WebUI files'), boolText(webui.installed), 'oxidns-core-webui-installed'),
+			renderRow(_('WebUI setting'), webuiText(statusState), 'oxidns-core-webui-setting')
 		];
 
 		return E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('OxiDNS Core')),
 			E('div', { 'class': 'cbi-map-descr' },
 				_('Install or repair the OxiDNS core binary. Runtime upgrades are handled by OxiDNS itself.')),
+			E('div', { 'id': 'oxidns-core-bundle-mismatch' }, bundleMismatchNotice(statusState)),
 			E('div', { 'class': 'cbi-section' }, [
 				E('h3', {}, _('Core Status')),
 				E('div', { 'class': 'table cbi-section-table' }, rows)

@@ -42,6 +42,17 @@
 			"acl": [ "luci-app-oxidns" ]
 		}
 	},
+	"admin/services/oxidns/override": {
+		"title": "Override",
+		"order": 35,
+		"action": {
+			"type": "view",
+			"path": "oxidns/override"
+		},
+		"depends": {
+			"acl": [ "luci-app-oxidns" ]
+		}
+	},
 	"admin/services/oxidns/logs": {
 		"title": "Logs",
 		"order": 40,
