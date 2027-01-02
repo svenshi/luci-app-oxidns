@@ -66,12 +66,11 @@ function checked(id) {
 	return !!(target && target.checked);
 }
 
+// `id` names the row itself: show/hide rules toggle the row, not its value cell.
 function row(label, input, id) {
 	var attrs = { 'class': 'td left' };
-	if (id)
-		attrs.id = id;
 
-	return E('div', { 'class': 'tr' }, [
+	return E(id ? { 'class': 'tr', 'id': id } : { 'class': 'tr' }, [
 		E('div', { 'class': 'td left', 'style': 'width: 240px' }, label),
 		E('div', attrs, input)
 	]);

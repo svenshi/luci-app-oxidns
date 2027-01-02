@@ -110,6 +110,176 @@ NODE
 node <<'NODE'
 const fs = require('fs');
 
+// Settings page: the WebUI address row and the install button follow the
+// WebUI switch and the source radios. The page is rendered outside LuCI with
+// just enough of E(), document and the rpc/ui views to drive the handlers;
+// show/hide rules must act on the row that carries the id, and it must not
+// get stuck after switching the source back and forth.
+const byId = new Map();
+let autoId = 0;
+function Node(tag) {
+	this.nodeType = 1;
+	this.tagName = tag.toUpperCase();
+	this.attributes = {};
+	this.style = {};
+	this.childNodes = [];
+	this.className = '';
+	this.value = '';
+	this.checked = false;
+	this.disabled = false;
+	this.id = '';
+}
+Node.prototype.setAttribute = function(key, value) {
+	if (key === 'id') { this.id = String(value); byId.set(this.id, this); }
+	else if (key === 'class') this.className = String(value);
+	else if (key === 'style') {
+		for (const part of String(value).split(';')) {
+			const i = part.indexOf(':');
+			if (i > 0) this.style[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+		}
+	}
+	else if (key === 'value') this.value = String(value);
+	else if (key === 'checked') this.checked = true;
+	else if (key === 'disabled') this.disabled = true;
+	else this.attributes[key] = String(value);
+};
+Node.prototype.getAttribute = function(key) {
+	if (key === 'id') return this.id;
+	if (key === 'class') return this.className;
+	return key in this.attributes ? this.attributes[key] : null;
+};
+Node.prototype.removeAttribute = function(key) { delete this.attributes[key]; if (key === 'disabled') this.disabled = false; };
+Node.prototype.appendChild = function(child) { this.childNodes.push(child); return child; };
+Node.prototype.removeChild = function() { this.childNodes.pop(); };
+// Only what settings.js asks for: tag[attribute="value"].
+function matches(el, sel) {
+	const m = /^([a-z]+)\[([a-z-]+)="([^"]*)"\]$/.exec(sel);
+	return !!m && el.tagName === m[1].toUpperCase() && el.getAttribute(m[2]) === m[3];
+}
+Node.prototype.querySelector = function(sel) {
+	for (const child of this.childNodes) {
+		if (child.nodeType !== 1) continue;
+		if (matches(child, sel)) return child;
+		const nested = child.querySelector(sel);
+		if (nested) return nested;
+	}
+	return null;
+};
+function text(node) { return node.nodeType === 3 ? node.text : node.childNodes.map(text).join(''); }
+Object.defineProperty(Node.prototype, 'textContent', { get() { return text(this); }, set(value) { this.childNodes = value ? [{ nodeType: 3, text: String(value) }] : []; } });
+function E(tag, attrs) {
+	let el;
+	if (typeof tag === 'object' && tag !== null) {
+		el = new Node('div');
+		for (const key of Object.keys(tag)) {
+			const value = tag[key];
+			if (value === null || value === undefined) continue;
+			if (['click', 'change'].includes(key)) el['on' + key] = value;
+			else el.setAttribute(key, value);
+		}
+		for (let i = 1; i < arguments.length; i++) append(el, arguments[i]);
+		return el;
+	}
+	el = new Node(tag);
+	if (attrs && typeof attrs === 'object' && !(attrs instanceof Node) && !Array.isArray(attrs)) {
+		for (const key of Object.keys(attrs)) {
+			const value = attrs[key];
+			if (value === null || value === undefined) continue;
+			if (['click', 'change'].includes(key)) el['on' + key] = value;
+			else el.setAttribute(key, value);
+		}
+		for (let i = 2; i < arguments.length; i++) append(el, arguments[i]);
+	}
+	else {
+		for (let i = 1; i < arguments.length; i++) append(el, arguments[i]);
+	}
+	return el;
+}
+function append(el, child) {
+	if (child === null || child === undefined) return;
+	if (Array.isArray(child)) { for (const item of child) append(el, item); return; }
+	if (child instanceof Node) { el.appendChild(child); return; }
+	el.appendChild({ nodeType: 3, text: String(child) });
+}
+// The view is evaluated with the stand-ins as globals; a `require('vm')` script
+// read from stdin does not expose `global.x` as free identifiers. The context
+// has its own intrinsics, so LuCI's String.format is installed inside it too.
+const vm = require('vm');
+const sandbox = {
+	E,
+	document: { getElementById: (id) => byId.get(id) || null },
+	window: { setInterval: () => 1, clearInterval() {}, setTimeout: () => 1 },
+	_: (s) => s,
+	L: { env: {}, resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), url: (u) => u },
+	view: { extend: (o) => o },
+	rpc: { declare: () => () => Promise.resolve({ ok: true }) },
+	ui: { showModal() {}, hideModal() {} },
+	Promise
+};
+vm.createContext(sandbox);
+vm.runInContext(`\
+String.prototype.format = function() {
+	const args = arguments;
+	let i = 0;
+	return this.replace(/%([sd])/g, () => String(args[i++]));
+};
+// LuCI loads a view as the body of a function, which is what makes its
+// top-level \`return view.extend(...)\` legal.
+globalThis.loadView = function(source) { return new Function(source)(); };`, sandbox);
+const view = sandbox.loadView(
+	fs.readFileSync('htdocs/luci-static/resources/view/oxidns/settings.js', 'utf8')
+);
+view.render({ ok: true, webui_enabled: true, webui_source: 'official', available_bundles: ['full', 'standard', 'minimal'] });
+
+function visible(id) {
+	const el = byId.get(id);
+	return !!el && el.style.display !== 'none';
+}
+function setRadio(id, on) {
+	// Radios of one group are exclusive: checking one clears the others, and
+	// only then does the browser fire change.
+	if (on)
+		for (const el of byId.values())
+			if (el !== byId.get(id) && el.attributes.name === byId.get(id).attributes.name)
+				el.checked = false;
+	const el = byId.get(id);
+	el.checked = on;
+	if (typeof el.onchange === 'function') el.onchange({ preventDefault() {} });
+}
+const failures = [];
+function expect(step, id, shown) {
+	if (visible(id) !== shown)
+		failures.push(`settings.js: ${id} must be ${shown ? 'visible' : 'hidden'} ${step} (display=${byId.get(id) ? byId.get(id).style.display : 'element missing'})`);
+}
+const urlRow = 'oxidns-setting-webui-url-row';
+const installRow = 'oxidns-setting-webui-install-row';
+const sourceRow = 'oxidns-setting-webui-source-row';
+expect('with the official source', urlRow, false);
+expect('with the official source', installRow, false);
+expect('with the official source', sourceRow, true);
+setRadio('oxidns-setting-webui-source-custom', true);
+expect('after choosing the custom source', urlRow, true);
+expect('after choosing the custom source', installRow, true);
+setRadio('oxidns-setting-webui-source-official', true);
+expect('after switching back to official', urlRow, false);
+setRadio('oxidns-setting-webui-source-custom', true);
+expect('after choosing the custom source again', urlRow, true);
+const webuiSwitch = byId.get('oxidns-setting-webui-enabled');
+webuiSwitch.checked = false;
+webuiSwitch.onchange({ preventDefault() {} });
+expect('with the WebUI off', urlRow, false);
+expect('with the WebUI off', sourceRow, false);
+webuiSwitch.checked = true;
+webuiSwitch.onchange({ preventDefault() {} });
+expect('after enabling the WebUI again', urlRow, true);
+if (failures.length) {
+	console.error(failures.join('\n'));
+	process.exit(1);
+}
+NODE
+node <<'NODE'
+const fs = require('fs');
+
 // targets.json (schema 2) lists the bundles published per target; "full"
 // exists everywhere and is the default.
 const targets = JSON.parse(fs.readFileSync('root/usr/share/oxidns/targets.json', 'utf8'));
